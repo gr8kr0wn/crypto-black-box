@@ -235,6 +235,13 @@ export type TokenInfo = {
   freezeAuthority: string | null;
 };
 
+// The API reports revoked authorities as "no" (or empty); only a real address means it's still active.
+const authority = (v: any): string | null => {
+  if (v == null) return null;
+  const t = String(v).trim().toLowerCase();
+  return !t || ["no", "none", "null", "false", "revoked", "0"].includes(t) ? null : String(v);
+};
+
 export async function tokenInfo(mint: string): Promise<TokenInfo | null> {
   try {
     const json = await cg(`/onchain/networks/${NETWORK}/tokens/${mint}/info`, 1800);
@@ -253,8 +260,8 @@ export async function tokenInfo(mint: string): Promise<TokenInfo | null> {
         count: a.holders?.count != null ? num(a.holders.count) : null,
         top10: a.holders?.distribution_percentage?.top_10 != null ? num(a.holders.distribution_percentage.top_10) : null,
       },
-      mintAuthority: a.mint_authority ?? null,
-      freezeAuthority: a.freeze_authority ?? null,
+      mintAuthority: authority(a.mint_authority),
+      freezeAuthority: authority(a.freeze_authority),
     };
   } catch {
     return null;

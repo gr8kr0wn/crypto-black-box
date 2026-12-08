@@ -177,6 +177,13 @@ export async function investigate(input: string): Promise<Report> {
     uniqueTraders = pool.tx24.buyers + pool.tx24.sellers || null;
   }
 
+  if (uniqueTraders != null && uniqueTraders < 40) {
+    // Too few recent swaps to say anything about who is trading; don't pretend otherwise.
+    topWalletShare = null;
+    buyShare24 = pool.tx24.buys + pool.tx24.sells > 0 ? (pool.tx24.buys / (pool.tx24.buys + pool.tx24.sells)) * 100 : null;
+    uniqueTraders = pool.tx24.buyers + pool.tx24.sellers || uniqueTraders;
+  }
+
   const volToLiquidity = pool.liquidity > 0 ? pool.volume.h24 / pool.liquidity : 0;
   const created = pool.createdAt ? new Date(pool.createdAt).getTime() : null;
   const ageH = created ? (Date.now() - created) / 3.6e6 : null;
@@ -267,7 +274,7 @@ export async function investigate(input: string): Promise<Report> {
       "Activity built up before price reacted. That pattern often shows up when the move was coordinated or someone had early information.",
     ]);
 
-  if (topWalletShare != null && topWalletShare > 35)
+  if (topWalletShare != null && topWalletShare > 35 && (uniqueTraders ?? 0) >= 40)
     add("concentrated", "A few wallets drove the flow", Math.min(0.9, (topWalletShare - 25) / 45), [`Top 5 wallets account for ${topWalletShare.toFixed(0)}% of recent swap volume.`]);
 
   if (buyShare24 != null && uniqueTraders != null && buyShare24 > 55 && uniqueTraders > 80 && (topWalletShare ?? 0) < 35)
