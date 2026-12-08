@@ -64,7 +64,7 @@ export default async function Overview() {
                 <TokenIcon src={p.base!.image} sym={p.base!.symbol} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-white">${p.base!.symbol}</span>
+                    <span className="shrink-0 whitespace-nowrap font-medium text-white">${p.base!.symbol}</span>
                     <span className="truncate text-xs text-white/35">{p.base!.name}</span>
                   </div>
                   <div className="font-mono text-[11px] text-white/35">

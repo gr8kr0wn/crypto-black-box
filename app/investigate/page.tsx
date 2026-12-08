@@ -28,7 +28,7 @@ export default async function InvestigatePage() {
           <Link key={p.address} href={`/investigate/${p.address}`} className="panel group flex items-center gap-3 p-4 hover:border-signal/30">
             <TokenIcon src={p.base!.image} sym={p.base!.symbol} size={36} />
             <div className="min-w-0 flex-1">
-              <div className="font-medium text-white">${p.base!.symbol}</div>
+              <div className="shrink-0 whitespace-nowrap font-medium text-white">${p.base!.symbol}</div>
               <div className="font-mono text-[11px] text-white/35">
                 vol {usd(p.volume.h24)} · liq {usd(p.liquidity)}
               </div>
