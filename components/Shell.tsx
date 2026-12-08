@@ -104,7 +104,7 @@ export default function Shell({ children }: { children: ReactNode }) {
 
       {/* Phone tab bar: floating glass bar with a raised primary action */}
       <nav aria-label="Primary" className="fixed inset-x-3 z-30 lg:hidden" style={{ bottom: "max(12px, env(safe-area-inset-bottom))" }}>
-        <div className="relative grid grid-cols-5 items-end rounded-[22px] border border-white/[0.08] bg-ink-900/85 px-1.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+        <div className="relative grid grid-cols-5 items-end rounded-[22px] border border-white/[0.08] bg-ink-900/95 px-1.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl">
           {MOBILE.map(({ href, short, Icon }) => {
             const on = active(href);
             if (href === "/investigate")
