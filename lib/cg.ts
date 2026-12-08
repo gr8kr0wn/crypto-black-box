@@ -16,20 +16,41 @@ export class CGError extends Error {
   }
 }
 
+// CoinGecko's onchain endpoints need a key. Without one, the same onchain dataset is served by
+// GeckoTerminal (CoinGecko's DEX data product), which uses an identical JSON:API format.
+const GT = "https://api.geckoterminal.com/api/v2";
+let onchainKeyRejected = false;
+
 export async function cg<T = any>(path: string, revalidate = 120): Promise<T> {
-  const url = `${BASE}${path}`;
-  const headers: Record<string, string> = { accept: "application/json" };
-  if (KEY) headers[HEADER] = KEY;
+  const onchain = path.startsWith("/onchain/");
+  if (onchain && (!KEY || onchainKeyRejected)) return fetchJson<T>(`${GT}${path.slice("/onchain".length)}`, { accept: "application/json;version=20230302" }, revalidate, path);
+  try {
+    const headers: Record<string, string> = { accept: "application/json" };
+    if (KEY) headers[HEADER] = KEY;
+    return await fetchJson<T>(`${BASE}${path}`, headers, revalidate, path);
+  } catch (e) {
+    if (onchain && e instanceof CGError && (e.status === 401 || e.status === 403)) {
+      onchainKeyRejected = true;
+      return fetchJson<T>(`${GT}${path.slice("/onchain".length)}`, { accept: "application/json;version=20230302" }, revalidate, path);
+    }
+    throw e;
+  }
+}
+
+async function fetchJson<T>(url: string, headers: Record<string, string>, revalidate: number, path: string): Promise<T> {
   let lastErr: any;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch(url, { headers, next: { revalidate } });
       if (res.status === 429) {
         await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
-        lastErr = new CGError("CoinGecko rate limit hit", 429);
+        lastErr = new CGError("The data provider is busy right now. Give it a minute and try again.", 429);
         continue;
       }
-      if (!res.ok) throw new CGError(`CoinGecko ${res.status} on ${path}`, res.status);
+      if (!res.ok) {
+        console.error(`data ${res.status} on ${path}`);
+        throw new CGError(res.status === 404 ? "No market data found for that token." : "Market data is temporarily unavailable. Try again in a minute.", res.status);
+      }
       return (await res.json()) as T;
     } catch (e) {
       lastErr = e;

@@ -64,11 +64,11 @@ export default function RelGraph() {
   return (
     <div className="grid gap-5 xl:grid-cols-5">
       <section className="panel xl:col-span-3">
-        <div className="panel-head">
+        <div className="panel-head flex-wrap gap-1">
           <span>Correlation network</span>
-          <span className="normal-case tracking-normal text-white/30">line = |r| ≥ 0.35 · gold positive · red inverse</span>
+          <span className="normal-case tracking-normal text-white/30">gold = together · red = opposite</span>
         </div>
-        <svg viewBox="-260 -230 520 460" className="h-[460px] w-full">
+        <svg viewBox="-245 -235 490 470" className="mx-auto aspect-square max-h-[480px] w-full">
           {d.edges.map((e, i) => {
             const a = layout.pos[e.a];
             const b = layout.pos[e.b];
@@ -90,14 +90,14 @@ export default function RelGraph() {
           {d.nodes.map((n) => {
             const p = layout.pos[n.id];
             const dim = focus && focus !== n.id && !d.edges.some((e) => (e.a === focus && e.b === n.id) || (e.b === focus && e.a === n.id));
-            const r = n.id === "SOL" ? 22 : 14;
+            const r = n.id === "SOL" ? 28 : 21;
             return (
               <g key={n.id} transform={`translate(${p.x},${p.y})`} opacity={dim ? 0.25 : 1} onMouseEnter={() => setFocus(n.id)} onMouseLeave={() => setFocus(null)} className="cursor-pointer">
                 <circle r={r} fill="#0e131b" stroke={n.id === "SOL" ? "#5ee7ff" : n.change24 >= 0 ? "#3ddc97" : "#ff5c7a"} strokeWidth={1.5} />
-                <text textAnchor="middle" y={3} fontSize={n.id === "SOL" ? 10 : 7.5} fill="white" fontFamily="var(--font-mono)">
-                  {n.symbol.slice(0, 7)}
+                <text textAnchor="middle" y={4} fontSize={n.id === "SOL" ? 14 : 11} fill="white" fontFamily="var(--font-mono)">
+                  {n.symbol.length > 6 ? n.symbol.slice(0, 5) + "…" : n.symbol}
                 </text>
-                <text textAnchor="middle" y={r + 11} fontSize={7} fill={n.change24 >= 0 ? "#3ddc97" : "#ff5c7a"} fontFamily="var(--font-mono)">
+                <text textAnchor="middle" y={r + 14} fontSize={11} fill={n.change24 >= 0 ? "#3ddc97" : "#ff5c7a"} fontFamily="var(--font-mono)">
                   {pctf(n.change24, 0)}
                 </text>
               </g>
@@ -106,7 +106,7 @@ export default function RelGraph() {
         </svg>
       </section>
 
-      <div className="space-y-5 xl:col-span-2">
+      <div className="min-w-0 space-y-5 xl:col-span-2">
         <section className="panel">
           <div className="panel-head">Clusters (move as a pack)</div>
           <div className="space-y-2 px-5 pb-5 text-sm">

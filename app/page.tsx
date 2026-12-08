@@ -87,7 +87,7 @@ export default async function Overview() {
           </ul>
         </section>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <section className="panel">
             <div className="panel-head">
               <span>Narrative radar</span>

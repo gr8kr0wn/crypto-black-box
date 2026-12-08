@@ -143,7 +143,7 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
           </div>
         </section>
 
-        <section className="space-y-5">
+        <section className="min-w-0 space-y-5">
           <div className="panel">
             <div className="panel-head">Evidence locker</div>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-5 pb-5 text-sm">

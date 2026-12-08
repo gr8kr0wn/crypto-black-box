@@ -37,13 +37,13 @@ export default function RadarBoard({ data }: { data: Narrative[] }) {
   return (
     <div className="space-y-5">
       {/* Radar sweep visual */}
-      <section className="panel grid gap-6 p-5 lg:grid-cols-[360px_1fr]">
+      <section className="panel grid gap-6 p-4 sm:p-5 lg:grid-cols-[360px_1fr]">
         <RadarScope items={top} />
-        <div>
+        <div className="min-w-0">
           <div className="label mb-3">Momentum leaders</div>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {data.slice(0, 8).map((n, i) => (
-              <button key={n.id} onClick={() => toggle(n.id)} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-ink-850 p-3 text-left hover:border-signal/30">
+              <button key={n.id} onClick={() => toggle(n.id)} className="flex w-full min-w-0 items-center gap-3 rounded-xl border border-white/[0.06] bg-ink-850 p-3 text-left hover:border-signal/30">
                 <span className="font-mono text-xs text-white/30">{String(i + 1).padStart(2, "0")}</span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm text-white">{n.name}</div>
@@ -125,38 +125,45 @@ export default function RadarBoard({ data }: { data: Narrative[] }) {
 }
 
 function RadarScope({ items }: { items: Narrative[] }) {
-  const R = 160;
+  const R = 150;
+  const list = items.slice(0, 14);
+  // Rank decides distance from the centre (stronger = closer); golden-angle spacing keeps dots apart.
+  const pts = list.map((n, i) => {
+    const a = i * 2.39996 - Math.PI / 2;
+    const d = 26 + (i / Math.max(1, list.length - 1)) * (R - 40);
+    return { n, x: Math.cos(a) * d, y: Math.sin(a) * d, i };
+  });
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[340px]">
-      <svg viewBox="-170 -170 340 340" className="h-full w-full">
-        {[40, 80, 120, 160].map((r) => (
-          <circle key={r} r={r} fill="none" stroke="rgba(255,255,255,0.06)" />
+    <div className="relative mx-auto aspect-square w-full max-w-[320px]">
+      <svg viewBox="-165 -165 330 330" className="h-full w-full overflow-visible">
+        {[40, 80, 120, 155].map((r) => (
+          <circle key={r} r={r} fill="none" stroke="rgba(255,255,255,0.07)" />
         ))}
-        <line x1={-R} x2={R} y1={0} y2={0} stroke="rgba(255,255,255,0.05)" />
-        <line y1={-R} y2={R} x1={0} x2={0} stroke="rgba(255,255,255,0.05)" />
-        <g style={{ transformOrigin: "0 0", animation: "spin 6s linear infinite" }}>
-          <path d={`M0 0 L${R} 0 A${R} ${R} 0 0 0 ${R * Math.cos(-0.6)} ${R * Math.sin(-0.6)} Z`} fill="url(#sweep)" />
+        <line x1={-155} x2={155} y1={0} y2={0} stroke="rgba(255,255,255,0.05)" />
+        <line y1={-155} y2={155} x1={0} x2={0} stroke="rgba(255,255,255,0.05)" />
+        <g className="radar-sweep">
+          <path d={`M0 0 L155 0 A155 155 0 0 0 ${155 * Math.cos(-0.7)} ${155 * Math.sin(-0.7)} Z`} fill="url(#sweep)" />
         </g>
         <defs>
           <radialGradient id="sweep">
-            <stop offset="0%" stopColor="#f5b83d" stopOpacity="0.0" />
-            <stop offset="100%" stopColor="#f5b83d" stopOpacity="0.25" />
+            <stop offset="0%" stopColor="#f5b83d" stopOpacity="0" />
+            <stop offset="100%" stopColor="#f5b83d" stopOpacity="0.22" />
           </radialGradient>
         </defs>
-        {items.map((n, i) => {
-          const a = (i / items.length) * Math.PI * 2 - Math.PI / 2;
-          const d = R - (n.momentum / 100) * (R - 18);
-          const x = Math.cos(a) * d;
-          const y = Math.sin(a) * d;
-          const hot = n.change24 > 0;
+        {pts.map(({ n, x, y, i }) => {
+          const hot = n.change24 >= 0;
+          const r = 3.5 + Math.max(0, Math.min(5, Math.log10(Math.max(n.marketCap, 1e7)) - 7) * 1.6);
+          const right = x >= 0;
+          const label = n.name.length > 13 ? n.name.slice(0, 12) + "…" : n.name;
           return (
             <g key={n.id}>
-              <circle cx={x} cy={y} r={3 + Math.min(6, Math.log10(Math.max(n.marketCap, 1e6)) - 6)} fill={hot ? "#3ddc97" : "#ff5c7a"} opacity={0.85}>
+              <circle cx={x} cy={y} r={r + 4} fill={hot ? "#3ddc97" : "#ff5c7a"} opacity={0.12} />
+              <circle cx={x} cy={y} r={r} fill={hot ? "#3ddc97" : "#ff5c7a"}>
                 <title>{`${n.name} ${n.change24.toFixed(1)}%`}</title>
               </circle>
-              {i < 6 && (
-                <text x={x + 7} y={y + 3} fontSize="8" fill="rgba(255,255,255,0.6)" fontFamily="var(--font-mono)">
-                  {n.name.length > 16 ? n.name.slice(0, 15) + "…" : n.name}
+              {i < 5 && (
+                <text x={x + (right ? r + 5 : -(r + 5))} y={y + 3.5} textAnchor={right ? "start" : "end"} fontSize="10" fill="rgba(255,255,255,0.8)" fontFamily="var(--font-mono)" paintOrder="stroke" stroke="#0a0e14" strokeWidth="3">
+                  {label}
                 </text>
               )}
             </g>
@@ -164,8 +171,8 @@ function RadarScope({ items }: { items: Narrative[] }) {
         })}
         <circle r={3} fill="#f5b83d" />
       </svg>
-      <style>{`@keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }`}</style>
-      <div className="absolute bottom-0 left-0 font-mono text-[9px] text-white/30">center = strongest momentum</div>
+      <style>{`.radar-sweep{transform-origin:0 0;animation:radar-spin 6s linear infinite}@keyframes radar-spin{to{transform:rotate(360deg)}}`}</style>
+      <div className="mt-1 text-center font-mono text-[10px] text-white/35">closer to centre = stronger momentum</div>
     </div>
   );
 }

@@ -9,12 +9,12 @@ const WalletMultiButton = dynamic(() => import("@solana/wallet-adapter-react-ui"
 });
 
 const NAV = [
-  { href: "/", label: "Overview", icon: "◎" },
-  { href: "/radar", label: "Radar", icon: "◉" },
-  { href: "/investigate", label: "Investigations", icon: "⌖" },
-  { href: "/relationships", label: "Relationships", icon: "⋈" },
-  { href: "/reports", label: "Reports", icon: "▤" },
-  { href: "/ask", label: "Ask Intelligence", icon: "✦" },
+  { href: "/", label: "Overview", short: "Home", icon: "◎" },
+  { href: "/radar", label: "Radar", short: "Radar", icon: "◉" },
+  { href: "/investigate", label: "Investigations", short: "Cases", icon: "⌖" },
+  { href: "/relationships", label: "Relationships", short: "Links", icon: "⋈" },
+  { href: "/reports", label: "Reports", short: "Reports", icon: "▤" },
+  { href: "/ask", label: "Ask Intelligence", short: "Ask", icon: "✦" },
 ];
 
 export function Logo() {
@@ -60,7 +60,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-white/[0.06] bg-ink-950/70 px-4 py-3 backdrop-blur lg:px-8">
+        <header className="sticky top-0 z-20 flex min-w-0 items-center justify-between gap-3 border-b border-white/[0.06] bg-ink-950/70 px-4 py-3 backdrop-blur lg:px-8">
           <div className="lg:hidden">
             <Logo />
           </div>
@@ -69,14 +69,14 @@ export default function Shell({ children }: { children: ReactNode }) {
           </div>
           <WalletMultiButton />
         </header>
-        <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 lg:px-8 lg:pb-12">{children}</main>
+        <main className="mx-auto min-w-0 max-w-7xl px-4 pb-28 pt-6 lg:px-8 lg:pb-12">{children}</main>
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-white/[0.06] bg-ink-950/95 backdrop-blur lg:hidden">
         {NAV.map((n) => (
-          <Link key={n.href} href={n.href} className={`flex flex-col items-center gap-0.5 py-2.5 text-[9px] ${active(n.href) ? "text-signal" : "text-white/40"}`}>
+          <Link key={n.href} href={n.href} className={`flex min-w-0 flex-col items-center gap-1 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5 text-[10px] ${active(n.href) ? "text-signal" : "text-white/45"}`}>
             <span className="text-base leading-none">{n.icon}</span>
-            {n.label.split(" ")[0]}
+            {n.short}
           </Link>
         ))}
       </nav>

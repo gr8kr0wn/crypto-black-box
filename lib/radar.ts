@@ -10,24 +10,38 @@ export type Narrative = Category & {
 
 const SOLANA_HINT = /solana|sol\b|pump|raydium|jupiter|bonk|meteora/i;
 
+// Categories that are plumbing, not narratives: stablecoins, wrapped/bridged copies, exchange
+// launch programmes and VC portfolios. They dominate raw rankings but say nothing about rotation.
+const NOT_A_NARRATIVE =
+  /stablecoin|stable coin|\busd|\beur\b|fiat|bridged|wrapped|liquid staking|restaking token|tokenized (gold|treasur|commodit)|launchpool|launchpad|megadrop|hodler|airdrop|tge|alpha|portfolio|holdings|\blabs\b|ventures|capital|ecosystem|index|chain ecosystem|exchange-based|centralized exchange|yield-bearing|synthetic|derivatives|mev|bitcoin fork|proof of/i;
+
 export async function narrativeRadar(): Promise<Narrative[]> {
   const [cats, trend] = await Promise.all([categories(), trendingSearch().catch(() => ({ coins: [], categories: [] }))]);
   const trendingNames = new Set(trend.categories.map((c) => c.name.toLowerCase()));
-  const usable = cats.filter((c) => c.marketCap > 30e6 && c.volume24 > 1e6);
+  const seen = new Set<string>();
+  const usable = cats.filter((c) => {
+    if (c.marketCap < 30e6 || c.volume24 < 1e6) return false;
+    const solana = SOLANA_HINT.test(c.name) || SOLANA_HINT.test(c.id);
+    if (NOT_A_NARRATIVE.test(c.name) && !solana) return false;
+    const key = c.name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   const out = usable.map((c) => {
     const turnover = c.marketCap > 0 ? c.volume24 / c.marketCap : 0;
     const trendingBoost = trendingNames.has(c.name.toLowerCase());
-    // momentum: 24h mcap change (capped), turnover, trending boost
-    const m = Math.tanh(c.change24 / 15) * 55 + Math.min(turnover * 100, 30) + (trendingBoost ? 15 : 0);
+    // Turnover saturates (log) so wash-traded or tiny sectors can't dominate.
+    const m = Math.tanh(c.change24 / 12) * 60 + Math.min(Math.log10(1 + turnover * 10) * 14, 20) + (trendingBoost ? 12 : 0);
     return {
       ...c,
       turnover,
       trendingBoost,
       solana: SOLANA_HINT.test(c.name) || SOLANA_HINT.test(c.id),
-      momentum: Math.max(0, Math.min(100, Math.round(50 + m / 2))),
+      momentum: Math.max(0, Math.min(100, Math.round(50 + m / 1.8))),
     };
   });
-  return out.sort((a, b) => b.momentum - a.momentum);
+  return out.sort((a, b) => b.momentum - a.momentum || b.change24 - a.change24);
 }
 
 export type Node = { id: string; symbol: string; name: string; change24: number; volume24: number; image?: string | null };
