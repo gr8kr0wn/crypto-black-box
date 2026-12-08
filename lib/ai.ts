@@ -104,6 +104,9 @@ ${JSON.stringify(evidencePack(r), null, 1)}`,
   return rulesNarrative(r);
 }
 
+// Lowercase the first letter only, so names like "Solana" and "SOL" keep their capitals.
+const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
 export function rulesNarrative(r: Omit<Report, "narrative">): Narrative {
   const m = r.metrics;
   const sym = `$${r.token.symbol}`;
@@ -113,11 +116,11 @@ export function rulesNarrative(r: Omit<Report, "narrative">): Narrative {
 
   const headline =
     r.move.direction === "up"
-      ? `${sym} ${pctf(r.move.pct, 0)} in ${r.move.hours}h${top ? `: ${top.title.toLowerCase()}` : ""}`
-      : `${sym} ${pctf(r.move.pct, 0)} in ${r.move.hours}h${top ? `: ${top.title.toLowerCase()}` : ""}`;
+      ? `${sym} ${pctf(r.move.pct, 0)} in ${r.move.hours}h${top ? `: ${lc(top.title)}` : ""}`
+      : `${sym} ${pctf(r.move.pct, 0)} in ${r.move.hours}h${top ? `: ${lc(top.title)}` : ""}`;
 
   const summary = `${sym} ${dirWord} ${Math.abs(r.move.pct).toFixed(0)}% over ${r.move.hours} hours while SOL moved ${pctf(m.solChangeDuringMove)}. ${
-    top ? `The strongest explanation in the data is "${top.title.toLowerCase()}" (${top.confidence} confidence).` : "No single explanation stands out in the data."
+    top ? `The strongest explanation in the data is "${lc(top.title)}" (${top.confidence} confidence).` : "No single explanation stands out in the data."
   }`;
 
   const story: string[] = [];
@@ -130,7 +133,7 @@ export function rulesNarrative(r: Omit<Report, "narrative">): Narrative {
     `Then the price ${dirWord} from ${usd(r.move.fromPrice)} to ${usd(r.move.toPrice)}. At the busiest hour, volume reached ${usd(m.peakHourlyVol)}, ${m.volMultiple.toFixed(1)}× the baseline.`
   );
   if (top) story.push(`${top.title}: ${top.evidence.join(" ")}`);
-  if (second) story.push(`Also consistent with the data: ${second.title.toLowerCase()}. ${second.evidence[0]}`);
+  if (second) story.push(`Also consistent with the data: ${lc(second.title)}. ${second.evidence[0]}`);
   if (Math.abs(r.move.retraceFromExtremePct) > 5)
     story.push(`Since the ${r.move.direction === "up" ? "peak" : "low"}, price has moved ${pctf(r.move.retraceFromExtremePct, 0)}.`);
 

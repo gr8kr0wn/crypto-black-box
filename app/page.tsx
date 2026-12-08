@@ -4,8 +4,9 @@ import { narrativeRadar } from "@/lib/radar";
 import { pctf, usd, ago } from "@/lib/format";
 import { ErrorBox, InvestigateLink, PageHead, TokenIcon } from "@/components/ui";
 import AskBar from "@/components/AskBar";
+import Retrying from "@/components/Retrying";
 
-export const revalidate = 120;
+export const revalidate = 60;
 
 function anomaly(p: Pool) {
   const accel = p.volume.h24 > 0 ? (p.volume.h1 * 24) / p.volume.h24 : 0;
@@ -22,7 +23,7 @@ async function safe<T>(p: Promise<T>): Promise<T | null> {
 }
 
 export default async function Overview() {
-  const [g, pools, radar, trend] = await Promise.all([safe(global()), safe(trendingPools("6h")), safe(narrativeRadar()), safe(trendingSearch())]);
+  const [g, pools, radar, trend] = await Promise.all([safe(global()), safe(trendingPools("24h")), safe(narrativeRadar()), safe(trendingSearch())]);
   const feed = (pools || []).filter((p) => p.base).map((p) => ({ p, score: anomaly(p) })).sort((a, b) => b.score - a.score).slice(0, 12);
 
   return (
@@ -56,7 +57,7 @@ export default async function Overview() {
             <span>Anomaly feed · Solana</span>
             <span className="normal-case tracking-normal text-white/30">ranked by how unusual the move is</span>
           </div>
-          {!pools && <div className="px-5 pb-5"><ErrorBox msg="Couldn't load Solana pools." /></div>}
+          {!pools && <div className="px-5 pb-5"><Retrying /></div>}
           <ul className="divide-y divide-white/[0.05]">
             {feed.map(({ p, score }) => (
               <li key={p.address} className="flex items-center gap-3 px-5 py-3">

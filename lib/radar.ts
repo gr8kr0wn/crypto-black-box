@@ -53,12 +53,13 @@ export async function relationshipGraph(limit = 10): Promise<{ nodes: Node[]; ed
   const series: { pool: Pool; c: { t: number; c: number }[] }[] = [];
   // Small concurrency to respect Demo rate limits.
   const queue = [...pools];
-  const workers = Array.from({ length: 3 }, async () => {
+  const workers = Array.from({ length: 1 }, async () => {
     while (queue.length) {
       const p = queue.shift()!;
       try {
         const c = await ohlcv(p.address, "hour", 1, 72);
         series.push({ pool: p, c });
+        await new Promise((r) => setTimeout(r, 350));
       } catch {}
     }
   });

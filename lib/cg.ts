@@ -162,7 +162,7 @@ function poolList(json: any): Pool[] {
 const INC = "include=base_token,quote_token,dex";
 
 export async function trendingPools(duration: "1h" | "6h" | "24h" = "24h"): Promise<Pool[]> {
-  return poolList(await cg(`/onchain/networks/${NETWORK}/trending_pools?${INC}&duration=${duration}`, 120));
+  return poolList(await cg(`/onchain/networks/${NETWORK}/trending_pools?${INC}&duration=${duration}`, 300));
 }
 
 export async function topPools(): Promise<Pool[]> {

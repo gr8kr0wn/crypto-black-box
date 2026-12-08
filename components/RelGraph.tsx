@@ -11,15 +11,26 @@ export default function RelGraph() {
   const [err, setErr] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    fetch("/api/relationships")
+    if (!err || attempt >= 4) return;
+    const t = setTimeout(() => {
+      setErr(null);
+      setAttempt((a) => a + 1);
+    }, 12000);
+    return () => clearTimeout(t);
+  }, [err, attempt]);
+
+  useEffect(() => {
+    fetch(`/api/relationships${attempt ? `?r=${attempt}` : ""}`)
       .then(async (r) => {
         const j = await r.json();
         if (!r.ok) throw new Error(j.error);
+        if ((j.nodes?.length ?? 0) < 5) throw new Error("Not enough tokens loaded yet");
         setD(j);
       })
       .catch((e) => setErr(e.message || "failed"));
-  }, []);
+  }, [attempt]);
 
   const layout = useMemo(() => {
     if (!d) return null;
@@ -52,7 +63,12 @@ export default function RelGraph() {
     return Object.values(groups).filter((g) => g.length > 1).sort((a, b) => b.length - a.length);
   }, [d]);
 
-  if (err) return <div className="panel p-5 text-sm text-white/60">Couldn&apos;t build the graph ({err}). CoinGecko&apos;s free tier may be rate-limited, so try again in a minute.</div>;
+  if (err)
+    return (
+      <div className="panel scan p-5 font-mono text-sm text-white/50">
+        {attempt < 4 ? "Live data is busy. Retrying the correlation scan shortly…" : "Live data is still busy. Refresh the page in a minute."}
+      </div>
+    );
   if (!d || !layout)
     return (
       <div className="panel scan grid h-[420px] place-items-center font-mono text-sm text-white/40">Correlating hourly returns across trending pools…</div>

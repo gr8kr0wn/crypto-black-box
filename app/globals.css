@@ -17,7 +17,7 @@ body {
 }
 .panel { @apply min-w-0 rounded-2xl border border-white/[0.06] bg-ink-900/80 backdrop-blur; }
 .panel-head { @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 pt-4 pb-3 text-[11px] font-mono uppercase tracking-[0.18em] text-white/40; }
-.chip { @apply inline-flex items-center gap-1 rounded-full border border-white/10 px-2 py-0.5 text-[11px] font-mono; }
+.chip { @apply inline-flex shrink-0 items-center whitespace-nowrap gap-1 rounded-full border border-white/10 px-2 py-0.5 text-[11px] font-mono; }
 .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition disabled:opacity-40; }
 .btn-primary { @apply btn bg-signal text-ink-950 hover:brightness-110; }
 .btn-ghost { @apply btn border border-white/10 text-white/80 hover:bg-white/5; }
