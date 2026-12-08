@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; --font-sans: "Space Grotesk Variable"; --font-mono: "JetBrains Mono Variable"; }
+html, body { background: #05070a; color: #d9e1ec; }
+body {
+  background-image:
+    radial-gradient(1200px 600px at 80% -10%, rgba(245,184,61,0.07), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, rgba(94,231,255,0.05), transparent 60%);
+  background-attachment: fixed;
+}
+.grid-bg {
+  background-image: linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.panel { @apply rounded-2xl border border-white/[0.06] bg-ink-900/80 backdrop-blur; }
+.panel-head { @apply flex items-center justify-between px-5 pt-4 pb-3 text-[11px] font-mono uppercase tracking-[0.18em] text-white/40; }
+.chip { @apply inline-flex items-center gap-1 rounded-full border border-white/10 px-2 py-0.5 text-[11px] font-mono; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition disabled:opacity-40; }
+.btn-primary { @apply btn bg-signal text-ink-950 hover:brightness-110; }
+.btn-ghost { @apply btn border border-white/10 text-white/80 hover:bg-white/5; }
+.label { @apply font-mono text-[10px] uppercase tracking-[0.18em] text-white/40; }
+.up { color: #3ddc97; } .down { color: #ff5c7a; }
+.scan { position: relative; overflow: hidden; }
+.scan::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, transparent, rgba(245,184,61,0.08), transparent);
+  height: 40%; animation: scan 2.4s linear infinite;
+}
+@keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
+.wallet-adapter-button { height: 36px !important; border-radius: 12px !important; font-size: 13px !important; font-family: inherit !important; background: rgba(255,255,255,0.06) !important; border: 1px solid rgba(255,255,255,0.1) !important; }
+.wallet-adapter-button:hover { background: rgba(255,255,255,0.1) !important; }
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: #1c2533; border-radius: 8px; }
