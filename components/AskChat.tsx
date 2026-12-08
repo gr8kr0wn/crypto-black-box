@@ -103,7 +103,7 @@ export default function AskChat() {
           e.preventDefault();
           send(q);
         }}
-        className="sticky bottom-20 mt-6 flex gap-2 rounded-2xl border border-white/10 bg-ink-900/95 p-1.5 backdrop-blur focus-within:border-signal/50 lg:bottom-6"
+        className="sticky bottom-[104px] mt-6 flex gap-2 rounded-2xl border border-white/10 bg-ink-900/95 p-1.5 backdrop-blur focus-within:border-signal/50 lg:bottom-6"
       >
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Why did this token suddenly attract attention?" className="min-w-0 flex-1 bg-transparent px-3 text-sm text-white outline-none placeholder:text-white/30" />
         <button className="btn-primary" disabled={busy || !q.trim()}>
