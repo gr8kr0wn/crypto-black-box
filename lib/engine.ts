@@ -34,12 +34,16 @@ export async function resolvePool(input: string): Promise<Pool | null> {
     } catch {}
     return null;
   }
-  const found = await searchPools(q);
+  const found = (await searchPools(q)).filter((p) => p.base);
   if (!found.length) return null;
-  const lower = q.toLowerCase();
-  const exact = found.filter((p) => p.base?.symbol?.toLowerCase() === lower || p.base?.name?.toLowerCase() === lower);
-  const pool = (exact.length ? exact : found).sort((a, b) => b.liquidity + b.volume.h24 * 0.2 - (a.liquidity + a.volume.h24 * 0.2))[0];
-  return pool;
+  const norm = (s?: string) => (s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const want = norm(q);
+  // Copycat tokens share tickers, so real activity decides: liquidity + volume, with exact matches preferred.
+  const weight = (p: Pool) => {
+    const exact = norm(p.base!.symbol) === want || norm(p.base!.name) === want;
+    return Math.log10(1 + p.liquidity) * 2 + Math.log10(1 + p.volume.h24) + (exact ? 3 : 0);
+  };
+  return found.sort((a, b) => weight(b) - weight(a))[0];
 }
 
 type Move = { i: number; j: number; pct: number; dir: "up" | "down" };
@@ -82,7 +86,12 @@ export async function investigate(input: string): Promise<Report> {
     trendingPools("24h").catch(() => [] as Pool[]),
   ]);
 
-  if (candles.length < 8) throw new Error("Not enough trading history on this pool yet to reconstruct an event.");
+  // Only the last 7 days count; sparse pools return gappy candles going much further back.
+  const since = Date.now() - 7 * 24 * 3.6e6;
+  const recent = candles.filter((c) => c.t >= since);
+  if (recent.length >= 8) candles.splice(0, candles.length, ...recent);
+  if (candles.length < 8 || pool.volume.h24 < 500)
+    throw new Error(`$${pool.base.symbol} barely trades (about ${usd(pool.volume.h24)} in 24h), so there isn't enough activity to investigate.`);
 
   const move = findMove(candles)!;
   const start = candles[move.i];
@@ -91,7 +100,7 @@ export async function investigate(input: string): Promise<Report> {
 
   // ----- Volume baseline & spikes -----
   const preWindow = candles.slice(Math.max(0, move.i - 48), Math.max(1, move.i));
-  const baseline = Math.max(median((preWindow.length >= 6 ? preWindow : candles).map((x) => x.v)), 1);
+  const baseline = Math.max(median((preWindow.length >= 6 ? preWindow : candles).map((x) => x.v)), 50);
   const moveCandles = candles.slice(move.i, move.j + 1);
   const peakVolCandle = moveCandles.reduce((m, x) => (x.v > m.v ? x : m), moveCandles[0]);
   const volMultiple = peakVolCandle.v / baseline;

@@ -113,7 +113,7 @@ function tokenFromIncluded(included: any[] | undefined, id: string | undefined):
     id,
     address: a.address || address,
     name: a.name || "",
-    symbol: a.symbol || "",
+    symbol: (a.symbol || "").replace(/^\$/, ""),
     image: a.image_url && a.image_url !== "missing.png" ? a.image_url : null,
     coingeckoId: a.coingecko_coin_id || null,
   };
@@ -241,7 +241,7 @@ export async function tokenInfo(mint: string): Promise<TokenInfo | null> {
     const a = json?.data?.attributes || {};
     return {
       name: a.name || "",
-      symbol: a.symbol || "",
+      symbol: (a.symbol || "").replace(/^\$/, ""),
       image: a.image_url && a.image_url !== "missing.png" ? a.image_url : null,
       coingeckoId: a.coingecko_coin_id || null,
       description: (a.description || "").slice(0, 600),
