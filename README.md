@@ -6,6 +6,8 @@
 
 The Crypto Black Box does market forensics for Solana. It doesn't stop at "this token is up 40%". It investigates the move: it rebuilds the timeline, measures what changed first, checks who was trading and what moved alongside it, then writes a case file you can share and verify.
 
+**▶ Demo video (75s):** [demo/Crypto-Black-Box-demo.mp4](demo/Crypto-Black-Box-demo.mp4) · **Live app:** https://crypto-black-box-zeta.vercel.app
+
 Built for **Long Tail: a CoinGecko API Hackathon on Solana** (Superteam × CoinGecko API). Track: **Analytics, Data & Media**.
 
 > The Black Box doesn't predict the future. It explains the present by investigating the past.
