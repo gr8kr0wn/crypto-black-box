@@ -3,7 +3,7 @@ import { pctf, usd, when } from "./format";
 
 const BASE = (process.env.AI_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, "");
 const KEY = process.env.AI_API_KEY || "";
-const MODEL = process.env.AI_MODEL || "llama-3.3-70b-versatile";
+const MODEL = process.env.AI_MODEL || "openai/gpt-oss-120b";
 
 export const aiEnabled = () => !!KEY;
 export const aiModel = () => MODEL;
@@ -21,6 +21,8 @@ export async function chat(messages: Msg[], opts: { json?: boolean; maxTokens?: 
         messages,
         temperature: 0.3,
         max_tokens: opts.maxTokens ?? 900,
+        // Reasoning models (gpt-oss) would otherwise spend the token budget thinking.
+        ...(/gpt-oss/i.test(MODEL) ? { reasoning_effort: "low" } : {}),
         ...(opts.json ? { response_format: { type: "json_object" } } : {}),
       }),
       cache: "no-store",
