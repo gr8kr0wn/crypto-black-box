@@ -33,6 +33,20 @@ Built for **Long Tail: a CoinGecko API Hackathon on Solana** (Superteam × CoinG
 | **Reports** | Saved case files. Each one can be shared as a link or post for X, or anchored on Solana. |
 | **Ask Intelligence** | The Market Detective: ask "why did $X move?" or "which narratives are attracting capital?" in plain language. |
 
+## How Coingecko API is used
+
+CoinGecko API is the product's only market data source. Every screen is built from it, and every panel that shows it carries a "Data: CoinGecko" credit.
+
+| Feature | CoinGecko endpoints |
+|---|---|
+| Investigations (event reconstruction) | `/onchain/search/pools`, `/onchain/networks/solana/tokens/{mint}/pools`, `/onchain/networks/solana/pools/{pool}/ohlcv/hour`, `/onchain/networks/solana/pools/{pool}/trades`, `/onchain/networks/solana/tokens/{mint}/info` |
+| Benchmark against SOL | SOL/USDC pool OHLCV (`/onchain/.../ohlcv/hour`) |
+| Anomaly feed, co-movers, Relationships graph | `/onchain/networks/solana/trending_pools` plus per-pool hourly OHLCV |
+| Narrative Radar | `/coins/categories`, `/coins/markets?category=…`, `/search/trending` |
+| Market overview | `/global`, `/search/trending` |
+
+Responses are cached server-side (Next.js fetch cache, 1–30 min depending on the endpoint) to stay well inside rate limits. The AI layer (Groq, OpenAI-compatible) only narrates the evidence computed from CoinGecko data and is told never to invent news or predict prices.
+
 ## How an investigation works
 
 1. **Resolve:** a ticker, mint or pool resolves to the most liquid Solana pool (`/onchain/search/pools`, `/onchain/networks/solana/tokens/{mint}/pools`).
@@ -44,9 +58,9 @@ Built for **Long Tail: a CoinGecko API Hackathon on Solana** (Superteam × CoinG
 7. **Explain:** each possible explanation is scored against the evidence (*new-listing momentum, volume before price, a few wallets driving the flow, broad participation, riding SOL, a token-specific catalyst, wider rotation, thin liquidity, distribution*).
 8. **Narrate:** an LLM writes the story using *only* that evidence. If no AI key is set, a rule-based analyst writes it instead.
 
-## Solana
+## How Solana is used
 
-- **Solana-native data:** every investigation runs on Solana DEX pools through CoinGecko's onchain API.
+- **Solana onchain data:** every investigation, the anomaly feed and the Relationships graph run on Solana DEX pools (Raydium, Orca, Meteora, Pumpswap…) through CoinGecko's onchain API, benchmarked against SOL.
 - **Verifiable reports:** a case file's SHA-256 fingerprint is written to Solana (devnet) through the Memo program, signed by the user's wallet. Anyone who opens a shared report gets a live check: *Verified on Solana*, or *Proof mismatch: report was altered*.
 - **Wallet connect:** Phantom, Solflare and Backpack connect through Wallet Standard.
 
