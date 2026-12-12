@@ -12,6 +12,16 @@ Built for **Long Tail: a CoinGecko API Hackathon on Solana** (Superteam × CoinG
 
 > The Black Box doesn't predict the future. It explains the present by investigating the past.
 
+## Screenshots
+
+| Overview: anomaly feed and narrative radar | Investigation: AI case file for $WIF |
+|---|---|
+| ![Overview](docs/screenshots/01-overview.png) | ![Investigation](docs/screenshots/02-investigation.png) |
+| **Narrative Radar: where capital is rotating** | **Relationships: what moves together** |
+| ![Narrative Radar](docs/screenshots/03-narrative-radar.png) | ![Relationships](docs/screenshots/04-relationships.png) |
+
+*All market and onchain data shown is from the [CoinGecko API](https://www.coingecko.com/en/api).*
+
 ## Screens
 
 | Screen | What it does |
@@ -58,4 +68,4 @@ Stack: Next.js 14 (App Router), TypeScript, Tailwind, Recharts, `@solana/web3.js
 
 *Not financial advice. Explanations are possible, not proven, and come only from public market data.*
 
-Market data by [CoinGecko](https://www.coingecko.com/en/api).
+Market and onchain data by [CoinGecko API](https://www.coingecko.com/en/api). Every page carries a "Data: CoinGecko" credit on the panels that show it.

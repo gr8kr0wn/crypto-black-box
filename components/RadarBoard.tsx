@@ -135,6 +135,26 @@ function RadarScope({ items }: { items: Narrative[] }) {
     const d = 26 + (i / Math.max(1, list.length - 1)) * (R - 40);
     return { n, x: Math.cos(a) * d, y: Math.sin(a) * d, i };
   });
+  // Label the strongest few, skipping any label that would collide with one already placed.
+  const placed: { x: number; y: number; w: number }[] = [];
+  const side = new Map<string, boolean>(); // id -> label on the right?
+  const clear = (lx: number, ly: number, w: number, self: string) =>
+    !placed.some((q) => Math.abs(q.y - ly) < 14 && lx < q.x + q.w && q.x < lx + w) &&
+    !pts.some((p) => p.n.id !== self && Math.abs(p.y - ly) < 11 && p.x > lx - 6 && p.x < lx + w + 6);
+  for (const { n, x, y, i } of pts) {
+    if (i >= 6 || side.size >= 4) continue;
+    const w = Math.min(n.name.length, 13) * 6.2 + 4;
+    const pref = x >= 0;
+    for (const right of [pref, !pref]) {
+      const lx = right ? x + 9 : x - 9 - w;
+      if (lx < -160 || lx + w > 160) continue;
+      if (clear(lx, y, w, n.id)) {
+        placed.push({ x: lx, y, w });
+        side.set(n.id, right);
+        break;
+      }
+    }
+  }
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[320px]">
       <svg viewBox="-165 -165 330 330" className="h-full w-full overflow-visible">
@@ -155,7 +175,7 @@ function RadarScope({ items }: { items: Narrative[] }) {
         {pts.map(({ n, x, y, i }) => {
           const hot = n.change24 >= 0;
           const r = 3.5 + Math.max(0, Math.min(5, Math.log10(Math.max(n.marketCap, 1e7)) - 7) * 1.6);
-          const right = x >= 0;
+          const right = side.get(n.id) ?? x >= 0;
           const label = n.name.length > 13 ? n.name.slice(0, 12) + "…" : n.name;
           return (
             <g key={n.id}>
@@ -163,7 +183,7 @@ function RadarScope({ items }: { items: Narrative[] }) {
               <circle cx={x} cy={y} r={r} fill={hot ? "#3ddc97" : "#ff5c7a"}>
                 <title>{`${n.name} ${n.change24.toFixed(1)}%`}</title>
               </circle>
-              {i < 5 && (
+              {side.has(n.id) && (
                 <text x={x + (right ? r + 5 : -(r + 5))} y={y + 3.5} textAnchor={right ? "start" : "end"} fontSize="10" fill="rgba(255,255,255,0.8)" fontFamily="var(--font-mono)" paintOrder="stroke" stroke="#0a0e14" strokeWidth="3">
                   {label}
                 </text>
