@@ -6,6 +6,7 @@ import type { Report } from "@/lib/types";
 import { saveReport } from "@/lib/client-store";
 import { pctf } from "@/lib/format";
 import { PageHead } from "./ui";
+import { CgBadge } from "./Attribution";
 
 type Msg = { role: "user" | "assistant"; content: string; paras?: string[]; report?: Report; engine?: string; error?: boolean };
 
@@ -75,7 +76,7 @@ export default function AskChat() {
             </div>
           ) : (
             <div key={i} className="panel p-5">
-              <div className="label mb-2 text-signal/80">Black Box {m.engine === "rules" ? "· rule-based" : ""}</div>
+              <div className="mb-2 flex items-center justify-between"><div className="label text-signal/80">Black Box {m.engine === "rules" ? "· rule-based" : "· AI"}</div><CgBadge /></div>
               <div className={`space-y-3 text-[15px] leading-relaxed ${m.error ? "text-down" : "text-white/80"}`}>
                 {m.paras?.map((p, k) => (
                   <p key={k}>{p}</p>

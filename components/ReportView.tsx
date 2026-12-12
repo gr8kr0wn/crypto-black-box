@@ -5,6 +5,7 @@ import { ProofBadge, ProveButton } from "./Proof";
 import { SavedReport, saveReport, shareUrl } from "@/lib/client-store";
 import { pctf, price, usd, when, short } from "@/lib/format";
 import Link from "next/link";
+import { CgBadge } from "./Attribution";
 
 const SEV: Record<string, string> = { info: "bg-white/30", signal: "bg-cyan-glow", alert: "bg-signal" };
 const CONF: Record<string, string> = { high: "text-up border-up/30", medium: "text-signal border-signal/30", low: "text-white/50 border-white/15" };
@@ -32,7 +33,7 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
         : `🔍 BLACK BOX REPORT · $${r.token.symbol}\n\n${r.narrative.headline}\n\n${r.hypotheses
             .slice(0, 3)
             .map((h) => `▸ ${h.title} (${h.confidence})`)
-            .join("\n")}\n\nFull timeline ↓\n${url}`;
+            .join("\n")}\n\nFull timeline ↓\n${url}\n\nData: @coingecko API`;
     await navigator.clipboard.writeText(text);
     if (!isSaved) persist(r);
     setCopied(kind);
@@ -87,7 +88,7 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
         <section className="panel xl:col-span-3">
           <div className="panel-head">
             <span>Event reconstruction · 7d hourly</span>
-            <span className="normal-case tracking-normal text-white/30">shaded = the move</span>
+            <span className="flex items-center gap-3"><span className="normal-case tracking-normal text-white/30">shaded = the move</span><CgBadge /></span>
           </div>
           <div className="px-2 pb-3">
             <EventChart r={r} />
@@ -102,7 +103,7 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
 
         {/* Timeline */}
         <section className="panel xl:col-span-2">
-          <div className="panel-head">Timeline</div>
+          <div className="panel-head"><span>Timeline</span><CgBadge /></div>
           <ol className="relative mx-5 mb-5 border-l border-white/10">
             {r.timeline.map((e, i) => (
               <li key={i} className="relative pb-4 pl-5 last:pb-0">
@@ -145,7 +146,7 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
 
         <section className="min-w-0 space-y-5">
           <div className="panel">
-            <div className="panel-head">Evidence locker</div>
+            <div className="panel-head"><span>Evidence locker</span><CgBadge /></div>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-5 pb-5 text-sm">
               <Kv k="24h volume" v={usd(m.volume24)} />
               <Kv k="Liquidity" v={usd(r.pool.liquidity)} />

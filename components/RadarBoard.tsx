@@ -4,6 +4,7 @@ import type { Narrative } from "@/lib/radar";
 import type { MarketCoin } from "@/lib/cg";
 import { pctf, usd, price } from "@/lib/format";
 import { TokenIcon } from "./ui";
+import { CgBadge } from "./Attribution";
 
 export default function RadarBoard({ data }: { data: Narrative[] }) {
   const [filter, setFilter] = useState<"all" | "solana" | "heating" | "cooling">("all");
@@ -40,7 +41,7 @@ export default function RadarBoard({ data }: { data: Narrative[] }) {
       <section className="panel grid gap-6 p-4 sm:p-5 lg:grid-cols-[360px_1fr]">
         <RadarScope items={top} />
         <div className="min-w-0">
-          <div className="label mb-3">Momentum leaders</div>
+          <div className="mb-3 flex items-center justify-between"><div className="label">Momentum leaders</div><CgBadge /></div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {data.slice(0, 8).map((n, i) => (
               <button key={n.id} onClick={() => toggle(n.id)} className="flex w-full min-w-0 items-center gap-3 rounded-xl border border-white/[0.06] bg-ink-850 p-3 text-left hover:border-signal/30">
@@ -63,6 +64,7 @@ export default function RadarBoard({ data }: { data: Narrative[] }) {
 
       <section className="panel">
         <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
+          <CgBadge className="order-last ml-auto" />
           {(["all", "solana", "heating", "cooling"] as const).map((f) => (
             <button key={f} onClick={() => setFilter(f)} className={`chip py-1 capitalize ${filter === f ? "border-signal/50 text-signal" : "text-white/50"}`}>
               {f === "solana" ? "Solana ecosystem" : f}

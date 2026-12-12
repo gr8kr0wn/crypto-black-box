@@ -4,6 +4,7 @@ import { narrativeRadar } from "@/lib/radar";
 import { pctf, usd, ago } from "@/lib/format";
 import { ErrorBox, InvestigateLink, PageHead, TokenIcon } from "@/components/ui";
 import AskBar from "@/components/AskBar";
+import { CgBadge } from "@/components/Attribution";
 import Retrying from "@/components/Retrying";
 
 export const revalidate = 60;
@@ -55,7 +56,7 @@ export default async function Overview() {
         <section className="panel xl:col-span-2">
           <div className="panel-head">
             <span>Anomaly feed · Solana</span>
-            <span className="normal-case tracking-normal text-white/30">ranked by how unusual the move is</span>
+            <CgBadge />
           </div>
           {!pools && <div className="px-5 pb-5"><Retrying /></div>}
           <ul className="divide-y divide-white/[0.05]">
@@ -92,9 +93,12 @@ export default async function Overview() {
           <section className="panel">
             <div className="panel-head">
               <span>Narrative radar</span>
-              <Link href="/radar" className="normal-case tracking-normal text-signal/80 hover:text-signal">
-                open →
-              </Link>
+              <span className="flex items-center gap-3">
+                <CgBadge />
+                <Link href="/radar" className="normal-case tracking-normal text-signal/80 hover:text-signal">
+                  open →
+                </Link>
+              </span>
             </div>
             <ul className="space-y-3 px-5 pb-5">
               {(radar || []).slice(0, 7).map((n) => (
@@ -111,7 +115,7 @@ export default async function Overview() {
             </ul>
           </section>
           <section className="panel">
-            <div className="panel-head">Attention · most-searched on CoinGecko</div>
+            <div className="panel-head"><span>Attention · most searched</span><CgBadge /></div>
             <div className="flex flex-wrap gap-2 px-5 pb-5">
               {(trend?.coins || []).slice(0, 12).map((c) => (
                 <span key={c.id} className="chip gap-1.5 py-1 text-white/70">

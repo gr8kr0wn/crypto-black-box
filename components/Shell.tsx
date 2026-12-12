@@ -5,6 +5,7 @@ import { ReactNode } from "react";
 import { IconHome, IconLinks, IconRadar, IconReports, IconSearch, IconSpark } from "./Icons";
 import WalletButton from "./WalletButton";
 import SafeBoundary from "./SafeBoundary";
+import { DataFooter } from "./Attribution";
 
 const NAV = [
   { href: "/", label: "Overview", short: "Home", Icon: IconHome },
@@ -99,7 +100,10 @@ export default function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto min-w-0 max-w-7xl px-4 pb-32 pt-6 lg:px-8 lg:pb-12">{children}</main>
+        <main className="mx-auto min-w-0 max-w-7xl px-4 pb-32 pt-6 lg:px-8 lg:pb-12">
+          {children}
+          <DataFooter />
+        </main>
       </div>
 
       {/* Phone tab bar: floating glass bar with a raised primary action */}

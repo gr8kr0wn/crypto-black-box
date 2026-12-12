@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Edge, Node } from "@/lib/radar";
 import { pctf } from "@/lib/format";
+import { CgBadge } from "./Attribution";
 
 type Data = { nodes: Node[]; edges: Edge[]; matrix: number[][] };
 
@@ -82,7 +83,7 @@ export default function RelGraph() {
       <section className="panel xl:col-span-3">
         <div className="panel-head flex-wrap gap-1">
           <span>Correlation network</span>
-          <span className="normal-case tracking-normal text-white/30">gold = together · red = opposite</span>
+          <span className="flex items-center gap-3"><span className="normal-case tracking-normal text-white/30">gold = together · red = opposite</span><CgBadge /></span>
         </div>
         <svg viewBox="-245 -235 490 470" className="mx-auto aspect-square max-h-[480px] w-full">
           {d.edges.map((e, i) => {
@@ -161,7 +162,7 @@ export default function RelGraph() {
           </div>
         </section>
         <section className="panel overflow-x-auto">
-          <div className="panel-head">Matrix</div>
+          <div className="panel-head"><span>Matrix</span><CgBadge /></div>
           <table className="mx-5 mb-5 font-mono text-[9px]">
             <thead>
               <tr>

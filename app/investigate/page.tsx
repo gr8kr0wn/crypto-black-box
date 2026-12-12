@@ -3,6 +3,7 @@ import { pctf, usd } from "@/lib/format";
 import { PageHead, TokenIcon } from "@/components/ui";
 import AskBar from "@/components/AskBar";
 import Link from "next/link";
+import { CgBadge } from "@/components/Attribution";
 
 export const revalidate = 120;
 
@@ -22,7 +23,7 @@ export default async function InvestigatePage() {
       <div className="mb-8 max-w-2xl">
         <AskBar placeholder="$WIF, BONK, or paste a token mint / pool address" />
       </div>
-      <div className="label mb-3">Open cases: today&apos;s biggest movers</div>
+      <div className="mb-3 flex items-center justify-between"><div className="label">Open cases: today&apos;s biggest movers</div><CgBadge /></div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {big.map((p) => (
           <Link key={p.address} href={`/investigate/${p.address}`} className="panel group flex items-center gap-3 p-4 hover:border-signal/30">
