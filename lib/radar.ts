@@ -13,7 +13,7 @@ const SOLANA_HINT = /solana|sol\b|pump|raydium|jupiter|bonk|meteora/i;
 // Categories that are plumbing, not narratives: stablecoins, wrapped/bridged copies, exchange
 // launch programmes and VC portfolios. They dominate raw rankings but say nothing about rotation.
 const NOT_A_NARRATIVE =
-  /stablecoin|stable coin|\busd|\beur\b|fiat|bridged|wrapped|liquid staking|restaking token|tokenized (gold|treasur|commodit)|launchpool|launchpad|megadrop|hodler|airdrop|tge|alpha|portfolio|holdings|\blabs\b|ventures|capital|ecosystem|index|chain ecosystem|exchange-based|centralized exchange|yield-bearing|synthetic|derivatives|mev|bitcoin fork|proof of/i;
+  /stablecoin|stable coin|backed|pegged|\busd|\beur\b|fiat|bridged|wrapped|liquid staking|restaking token|tokenized (gold|treasur|commodit)|launchpool|launchpad|megadrop|hodler|airdrop|tge|alpha|portfolio|holdings|\blabs\b|ventures|capital|ecosystem|index|chain ecosystem|exchange-based|centralized exchange|yield-bearing|synthetic|derivatives|mev|bitcoin fork|proof of/i;
 
 export async function narrativeRadar(): Promise<Narrative[]> {
   const [cats, trend] = await Promise.all([categories(), trendingSearch().catch(() => ({ coins: [], categories: [] }))]);
@@ -24,6 +24,7 @@ export async function narrativeRadar(): Promise<Narrative[]> {
     const solana = SOLANA_HINT.test(c.name) || SOLANA_HINT.test(c.id);
     if (NOT_A_NARRATIVE.test(c.name) && !solana) return false;
     const key = c.name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14);
+    if (c.volume24 / c.marketCap > 2 && !solana) return false;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
