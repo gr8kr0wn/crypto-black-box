@@ -1,6 +1,7 @@
 // A whole case file, start to finish, with CoinGecko's answers faked: which move does it pick, and what does it compare it with?
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
+import { ask } from "../lib/ask";
 import { investigate } from "../lib/engine";
 import { HOUR } from "../lib/checks";
 
@@ -61,4 +62,14 @@ test("nothing on the timeline happens before the pool opened", async () => {
   assert.ok(r.timeline.every((e) => e.t >= opened), JSON.stringify(r.timeline.map((e) => [new Date(e.t).toISOString(), e.title])));
   assert.equal(r.move.startT, opened);
   assert.ok(r.hypotheses.some((h) => h.id === "new_pool"));
+});
+
+test("without an AI, the Ask page still answers why", async () => {
+  market((ago) => (ago >= 168 ? wobble(ago) : wobble(ago) * (1 + 0.5 * Math.min(1, (168 - ago) / 60))), (ago) => (ago >= 169 && ago < 175 ? 900 : 100 + (ago % 5)));
+  const { answer, report, engine } = await ask(`why did ${MINT} move?`);
+  assert.equal(engine, "rules");
+  assert.match(answer[0], /^\$WIF rose 5\d% over/);
+  assert.ok(answer.some((p) => p.startsWith(`${report!.hypotheses[0].title}.`)), answer.join(" | "));
+  assert.ok(answer.some((p) => p.startsWith("Ruled out:")), answer.join(" | "));
+  assert.equal(answer.join(" ").split(report!.hypotheses[0].evidence[0]).length, 2, "the evidence is said once");
 });

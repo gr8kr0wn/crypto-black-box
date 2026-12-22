@@ -1,4 +1,4 @@
-import { ANALYST_RULES, chat } from "./ai";
+import { ANALYST_RULES, chat, plainAnswer } from "./ai";
 import { investigate } from "./engine";
 import { global, trendingPools } from "./cg";
 import { narrativeRadar } from "./radar";
@@ -61,7 +61,7 @@ export async function ask(question: string, history: { role: "user" | "assistant
         ],
         { maxTokens: 600 }
       );
-      const answer = out ? out.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean) : [report.narrative.summary, ...report.narrative.story.slice(0, 2)];
+      const answer = out ? out.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean) : plainAnswer(report);
       return { answer, report, mode: "token", engine: out ? "ai" : "rules" };
     } catch (e: any) {
       // fall through to market mode with a note

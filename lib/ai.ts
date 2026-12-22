@@ -161,3 +161,11 @@ export function rulesNarrative(r: Evidence): Narrative {
     engine: "rules",
   };
 }
+
+/** What the Ask page says without an AI: what happened, what explains it, and what was ruled out. */
+export function plainAnswer(r: Evidence): string[] {
+  const { summary, story } = rulesNarrative(r);
+  const said = r.hypotheses[0]?.evidence[0];
+  // The first two paragraphs of the story set the scene. The answer to "why" starts after them, and repeats the end of the summary.
+  return [said ? summary.replace(` ${said}`, "") : summary, ...story.slice(2)];
+}
