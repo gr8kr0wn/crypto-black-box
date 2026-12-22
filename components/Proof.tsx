@@ -80,8 +80,9 @@ export function ProofBadge({ report }: { report: SavedReport }) {
       ? `${seal.partial ? "Headline unchanged" : "Unchanged"} since ${seal.at ? when(seal.at) : "it was anchored"}, anchored by ${short(seal.by)}`
       : { changed: "Edited after it was anchored", missing: "Proof not found on Solana", offline: "Couldn't reach Solana to check the proof" }[seal.status];
   return (
-    <a href={explorer(p.sig)} target="_blank" rel="noreferrer" className={`chip ${tone} max-w-full shrink whitespace-normal py-1`}>
-      ◆ {text}
+    <a href={explorer(p.sig)} target="_blank" rel="noreferrer" className={`inline-flex min-w-0 items-start gap-1.5 rounded-xl border px-2.5 py-1 font-mono text-[11px] leading-relaxed ${tone}`}>
+      <span>◆</span>
+      <span>{text}</span>
     </a>
   );
 }
