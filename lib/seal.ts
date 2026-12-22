@@ -53,3 +53,30 @@ export async function sealHashV1(r: Report): Promise<string> {
     })
   );
 }
+
+/** The parts of a Solana transaction the check needs. */
+export type SealTx = { logs: string[]; signer: string; at: number | null };
+export type Seal =
+  | { status: "changed" | "missing" | "offline" }
+  /** `partial` is an old seal, which only covers the headline, the move and the timeline titles. */
+  | { status: "ok"; partial: boolean; by: string; at: number | null };
+
+/**
+ * Recomputes the fingerprint and looks for it in the transaction. Who signed and when come from Solana,
+ * not from the report, because a report can claim anything.
+ */
+export async function readSeal(r: SavedReport, getTx: (sig: string) => Promise<SealTx | null>): Promise<Seal> {
+  const p = r.proof!;
+  const full = p.v === 2;
+  const hash = full ? await sealHash(r) : await sealHashV1(r);
+  if (hash !== p.hash) return { status: "changed" };
+  let tx: SealTx | null;
+  try {
+    tx = await getTx(p.sig);
+  } catch {
+    return { status: "offline" };
+  }
+  if (!tx) return { status: "missing" };
+  if (!tx.logs.some((l) => l.includes(MEMO_PREFIX[full ? 2 : 1] + hash))) return { status: "changed" };
+  return { status: "ok", partial: !full, by: tx.signer, at: tx.at };
+}

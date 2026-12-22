@@ -4,7 +4,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
 import { useEffect, useState } from "react";
-import { MEMO_PREFIX, Proof, SavedReport, sealHash, sealHashV1 } from "@/lib/seal";
+import { MEMO_PREFIX, Proof, SavedReport, Seal, readSeal, sealHash } from "@/lib/seal";
 import { short, when } from "@/lib/format";
 
 const MEMO = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
@@ -54,42 +54,31 @@ export function ProveButton({ report, onProof }: { report: SavedReport; onProof:
   );
 }
 
-type Seal = { status: "checking" | "changed" | "missing" | "offline" } | { status: "ok"; by: string; at: number | null };
-
-/** Recomputes the fingerprint, finds it in the Solana transaction, and reads who signed and when from there. */
 export function ProofBadge({ report }: { report: SavedReport }) {
   const { connection } = useConnection();
-  const [seal, setSeal] = useState<Seal>({ status: "checking" });
+  const [seal, setSeal] = useState<Seal | null>(null);
   const p = report.proof;
 
   useEffect(() => {
     if (!p) return;
     let alive = true;
-    const done = (s: Seal) => alive && setSeal(s);
-    (async () => {
-      const hash = p.v === 2 ? await sealHash(report) : await sealHashV1(report);
-      if (hash !== p.hash) return done({ status: "changed" });
-      try {
-        const tx = await connection.getTransaction(p.sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
-        if (!tx) return done({ status: "missing" });
-        const memo = MEMO_PREFIX[p.v === 2 ? 2 : 1] + hash;
-        if (!tx.meta?.logMessages?.some((l) => l.includes(memo))) return done({ status: "changed" });
-        done({ status: "ok", by: tx.transaction.message.staticAccountKeys[0].toBase58(), at: tx.blockTime ? tx.blockTime * 1000 : null });
-      } catch {
-        done({ status: "offline" });
-      }
-    })();
+    setSeal(null);
+    readSeal(report, async (sig) => {
+      const tx = await connection.getTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+      return tx && { logs: tx.meta?.logMessages ?? [], signer: tx.transaction.message.staticAccountKeys[0].toBase58(), at: tx.blockTime ? tx.blockTime * 1000 : null };
+    }).then((s) => alive && setSeal(s));
     return () => {
       alive = false;
     };
   }, [p, report, connection]);
 
   if (!p) return null;
-  const tone = seal.status === "ok" ? "border-up/40 text-up" : seal.status === "changed" ? "border-down/40 text-down" : "border-white/15 text-white/50";
-  const text =
-    seal.status === "ok"
-      ? `${p.v === 2 ? "Unchanged" : "Headline unchanged"} since ${seal.at ? when(seal.at) : "it was anchored"} · anchored by ${short(seal.by)}`
-      : { checking: "Checking the proof…", changed: "Edited after it was anchored", missing: "Proof not found on Solana", offline: "Couldn't reach Solana to check the proof" }[seal.status];
+  const tone = seal?.status === "ok" ? "border-up/40 text-up" : seal?.status === "changed" ? "border-down/40 text-down" : "border-white/15 text-white/50";
+  const text = !seal
+    ? "Checking the proof…"
+    : seal.status === "ok"
+      ? `${seal.partial ? "Headline unchanged" : "Unchanged"} since ${seal.at ? when(seal.at) : "it was anchored"}, anchored by ${short(seal.by)}`
+      : { changed: "Edited after it was anchored", missing: "Proof not found on Solana", offline: "Couldn't reach Solana to check the proof" }[seal.status];
   return (
     <a href={explorer(p.sig)} target="_blank" rel="noreferrer" className={`chip ${tone} max-w-full shrink whitespace-normal py-1`}>
       ◆ {text}

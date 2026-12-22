@@ -1,4 +1,4 @@
-import { CGError, Candle, Pool, Trade, getPool, ohlcv, orient, searchPools, subjectSide, tokenInfo, tokenPools, trades as getTrades } from "./cg";
+import { CGError, Candle, Pool, SOL_MINT, Trade, getPool, isPricedIn, ohlcv, orient, searchPools, subjectSide, tokenInfo, tokenPools, trades as getTrades } from "./cg";
 import { yardstick } from "./basket";
 import {
   HOUR,
@@ -28,12 +28,22 @@ const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const norm = (s?: string) => (s || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const isMissing = (e: unknown) => e instanceof CGError && e.status === 404;
 
-/**
- * Real trading decides between pools and between copycats that share a ticker. Liquidity is capped because
- * a mispriced token can make its pool look like it holds billions.
- */
-const activity = (p: Pool) => Math.log10(1 + Math.min(p.liquidity, 1e8)) * 2 + Math.log10(1 + p.volume.h24) + (p.base?.coingeckoId ? 1.5 : 0);
-const busiest = (pools: Pool[]): Pool | null => [...pools].sort((a, b) => activity(b) - activity(a))[0] ?? null;
+// Anyone can launch a fake "RENDER" and make its pool look like it holds billions. What they can't fake cheaply is
+// people: real tokens have hundreds of wallets trading them in a day, and the fakes we checked had four to six.
+const wallets = (p: Pool) => p.tx24.buyers + p.tx24.sellers;
+
+/** The pool to study for one token. Liquidity only counts as far as the day's trading backs it up. */
+const quality = (p: Pool) => Math.log10(1 + wallets(p)) + Math.log10(1 + p.volume.h24) + Math.log10(1 + Math.min(p.liquidity, 20 * p.volume.h24));
+const mainPool = (pools: Pool[]): Pool | null => [...pools].sort((a, b) => quality(b) - quality(a))[0] ?? null;
+
+/** The token most people are trading, with a head start for tokens CoinGecko lists. */
+function mostTraded(pools: Pool[]): Pool | null {
+  const byToken = new Map<string, Pool[]>();
+  for (const p of pools) byToken.set(p.base!.address, [...(byToken.get(p.base!.address) ?? []), p]);
+  const crowd = (ps: Pool[]) => ps.reduce((s, p) => s + wallets(p), 0) * (ps[0].base!.coingeckoId ? 3 : 1);
+  const best = [...byToken.values()].sort((a, b) => crowd(b) - crowd(a))[0];
+  return best ? mainPool(best) : null;
+}
 
 /**
  * Turns a mint, pool address, ticker or name into the pool to study. In the result, `pool.base` is always the
@@ -51,7 +61,7 @@ export async function resolvePool(input: string): Promise<{ pool: Pool; exact: b
       if (!isMissing(e)) throw e; // Not a pool address. Anything else, like a rate limit, should say so.
     }
     try {
-      const pool = busiest((await tokenPools(q)).map((p) => orient(p, q)).filter((p) => p.base?.address === q));
+      const pool = mainPool((await tokenPools(q)).map((p) => orient(p, q)).filter((p) => p.base?.address === q));
       return pool && { pool, exact: true };
     } catch (e) {
       if (isMissing(e)) return null;
@@ -62,9 +72,9 @@ export async function resolvePool(input: string): Promise<{ pool: Pool; exact: b
   const found = (await searchPools(q)).filter((p) => p.base);
   const want = norm(q);
   const bothSides = found.flatMap((p) => (p.quote ? [p, orient(p, p.quote.address)] : [p]));
-  const named = busiest(bothSides.filter((p) => norm(p.base!.symbol) === want || norm(p.base!.name) === want));
+  const named = mostTraded(bothSides.filter((p) => norm(p.base!.symbol) === want || norm(p.base!.name) === want));
   if (named) return { pool: named, exact: true };
-  const near = busiest(found.map(subjectSide));
+  const near = mostTraded(found.map(subjectSide));
   return near && { pool: near, exact: false };
 }
 
@@ -120,12 +130,22 @@ export async function investigate(input: string): Promise<Report> {
 
   // ----- The five checks -----
   const created = pool.createdAt ? new Date(pool.createdAt).getTime() : null;
-  const market = checkMarket(move, obs, sol, peers);
+  const isSol = token.address === SOL_MINT;
+  const market = checkMarket(move, obs, sol, peers, isSol);
+  // The pool's price in its own money: SOL for a SOL pool, dollars otherwise.
+  const inPoolMoney = (p: number, t: number) => (pool.quote?.address === SOL_MINT ? p / (priceAt(sol, t) ?? NaN) : p);
   const volumeFirst = checkVolumeFirst(move, before);
   const { hypotheses, ruledOut, unchecked } = sortChecks([
     market,
     checkWallets(move, tradeList, sum(during), now),
-    checkDepth(move, pool, from, to, pool.priceUsd || latest),
+    checkDepth(move, {
+      dex: pool.dex,
+      liquidity: pool.liquidity,
+      pricedInMoney: isPricedIn(pool.quote?.address),
+      from: inPoolMoney(from, move.startT),
+      to: inPoolMoney(to, move.endT),
+      now: inPoolMoney(pool.priceUsd || latest, now),
+    }),
     checkNewPool(move, created),
     volumeFirst,
   ]);
@@ -151,7 +171,7 @@ export async function investigate(input: string): Promise<Report> {
     t: move.endT,
     kind: "peak",
     title: `${up ? "Peak" : "Low"}, ${pctf(move.pct, 0)}`,
-    detail: `Price near ${usd(to)} after ${hours}h.${market.solPct == null ? "" : ` SOL moved ${pctf(market.solPct)} in the same hours.`}`,
+    detail: `Price near ${usd(to)} after ${hours}h.${market.solPct == null || isSol ? "" : ` SOL moved ${pctf(market.solPct)} in the same hours.`}`,
     severity: "alert",
   });
   const swapTotal = tradeList.reduce((s, t) => s + t.usd, 0);

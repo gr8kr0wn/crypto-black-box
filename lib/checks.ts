@@ -101,7 +101,8 @@ function hourlyPairs(a: Obs[], b: Obs[]): [number[], number[]] {
   return [ra, rb];
 }
 
-export function checkMarket(move: Move, token: Obs[], sol: Obs[], peers: Peer[]): Check & { solPct: number | null; peerPct: number | null } {
+/** `isSol` is set when SOL itself is under investigation: it can't be its own explanation. */
+export function checkMarket(move: Move, token: Obs[], sol: Obs[], peers: Peer[], isSol = false): Check & { solPct: number | null; peerPct: number | null } {
   const R = RULES.market;
   const title = "The wider market";
   const solPct = changeOver(sol, move.startT, move.endT);
@@ -116,7 +117,7 @@ export function checkMarket(move: Move, token: Obs[], sol: Obs[], peers: Peer[])
   // What SOL alone would have done to this token, going by how the two moved together all week.
   let bySol = 0;
   const [a, b] = hourlyPairs(token, sol);
-  if (a.length >= R.minHours) {
+  if (!isSol && a.length >= R.minHours) {
     const r = corr(a, b);
     if (r >= R.minCorr) bySol = (r * (stdev(a) / stdev(b)) * Math.log(1 + solPct / 100)) / total;
   }
@@ -124,9 +125,11 @@ export function checkMarket(move: Move, token: Obs[], sol: Obs[], peers: Peer[])
   const byPeers = same / changes.length >= R.samePeers ? Math.log(1 + peerPct / 100) / total : 0;
   const share = Math.min(1, Math.max(bySol, byPeers, 0));
 
-  const others = `the middle one of ${changes.length} established Solana tokens moved ${pctf(peerPct)}`;
-  if (share < R.partial)
-    return { fits: false, id: "market", title, reason: `SOL moved ${pctf(solPct)} in the same hours and ${others}. That's too little to explain ${pctf(move.pct, 0)}.`, solPct, peerPct };
+  if (share < R.partial) {
+    const others = `the middle one of ${changes.length} established Solana tokens moved ${pctf(peerPct)}`;
+    const reason = `In the same hours ${isSol ? "" : `SOL moved ${pctf(solPct)} and `}${others}. That's too little to explain ${pctf(move.pct, 0)}.`;
+    return { fits: false, id: "market", title, reason, solPct, peerPct };
+  }
 
   const strong = share >= R.strong;
   return {
@@ -136,7 +139,7 @@ export function checkMarket(move: Move, token: Obs[], sol: Obs[], peers: Peer[])
     short: strong ? "mostly the wider market" : "partly the wider market",
     confidence: strong ? "strong" : "partial",
     evidence: [
-      `SOL moved ${pctf(solPct)} in the same hours.`,
+      ...(isSol ? [] : [`SOL moved ${pctf(solPct)} in the same hours.`]),
       `${same} of ${changes.length} established Solana tokens ${move.up ? "rose" : "fell"} too. The middle one moved ${pctf(peerPct)}.`,
       share >= 0.95 ? "That's enough to account for all of it." : `That accounts for roughly ${Math.round(share * 10) * 10}% of the move.`,
     ],
@@ -190,7 +193,7 @@ export function checkWallets(move: Move, trades: Trade[], moveVolume: number, no
     short: "a few wallets did most of the trading",
     confidence: strong ? "strong" : "partial",
     evidence: [`${share}.`, `Based on ${s.swaps} swaps, about ${Math.round(coverage * 100)}% of what traded during the move.`],
-    caveat: "They may be market makers or bots, whose job is to trade often.",
+    caveat: "They may be market makers or bots. An app that signs for its users can also look like one busy wallet.",
   };
 }
 
@@ -200,8 +203,9 @@ export function checkWallets(move: Move, trades: Trade[], moveVolume: number, no
 const CONSTANT_PRODUCT = new Set(["raydium", "pumpswap", "fluxbeam", "saros-amm", "dexlab"]);
 
 /**
- * In an x*y=k pool the quote side is worth half the liquidity and grows with the square root of price,
+ * In an x*y=k pool the money side is worth half the liquidity and grows with the square root of price,
  * so the money needed to move between two prices follows from today's liquidity.
+ * Prices are in the pool's own money (SOL or dollars). In dollars alone, SOL's moves would look like trades.
  */
 export function moneyToMove(liquidityNow: number, priceNow: number, from: number, to: number) {
   const side = (p: number) => (liquidityNow / 2) * Math.sqrt(p / priceNow);
@@ -209,21 +213,24 @@ export function moneyToMove(liquidityNow: number, priceNow: number, from: number
   return { net: Math.abs(side(to) - start), impactOf1k: ((1 + 1000 / start) ** 2 - 1) * 100 };
 }
 
-export function checkDepth(move: Move, pool: { dex: string; liquidity: number }, from: number, to: number, priceNow: number): Check {
+export type Depth = { dex: string; liquidity: number; pricedInMoney: boolean; from: number; to: number; now: number };
+
+export function checkDepth(move: Move, p: Depth): Check {
   const R = RULES.depth;
   const title = "A pool that's cheap to move";
-  if (!CONSTANT_PRODUCT.has(pool.dex))
+  if (!CONSTANT_PRODUCT.has(p.dex))
     return { fits: null, id: "depth", title, reason: "This type of pool bunches its liquidity around certain prices, so CoinGecko's total doesn't show how deep it is." };
-  if (!(pool.liquidity > 0 && priceNow > 0 && from > 0 && to > 0)) return { fits: null, id: "depth", title, reason: "CoinGecko didn't report this pool's liquidity." };
-  const { net, impactOf1k } = moneyToMove(pool.liquidity, priceNow, from, to);
+  if (!p.pricedInMoney) return { fits: null, id: "depth", title, reason: "This pool trades against another token, so its depth can't be put in dollars." };
+  if (!(p.liquidity > 0 && p.now > 0 && p.from > 0 && p.to > 0)) return { fits: null, id: "depth", title, reason: "CoinGecko didn't report this pool's liquidity." };
+  const { net, impactOf1k } = moneyToMove(p.liquidity, p.now, p.from, p.to);
   const one = impactOf1k >= 10 ? Math.round(impactOf1k) : +impactOf1k.toFixed(1);
-  if (impactOf1k < R.partialImpact) return { fits: false, id: "depth", title, reason: `When the move began, a $1,000 trade moved this pool about ${one < 0.1 ? "0.1% or less" : `${one}%`}.` };
+  if (impactOf1k < R.partialImpact) return { fits: false, id: "depth", title, reason: `When the move began, a $1,000 trade shifted this pool's price by ${one < 0.1 ? "under 0.1" : `about ${one}`}%.` };
   const strong = impactOf1k >= R.strongImpact;
   return {
     fits: true,
     id: "depth",
     title: "It didn't take much money",
-    short: `about ${roughUsd(net)} was enough to do it`,
+    short: `about ${roughUsd(net)} of net ${move.up ? "buying" : "selling"} was enough`,
     confidence: strong ? "strong" : "partial",
     evidence: [
       `About ${roughUsd(net)} of net ${move.up ? "buying" : "selling"} takes this pool from ${move.up ? "the low to the high" : "the high to the low"}.`,

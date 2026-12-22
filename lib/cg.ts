@@ -163,8 +163,9 @@ function poolList(json: any): Pool[] {
 
 // ---------- Which token is the case about? ----------
 // Tokens most pools are priced in. A pool that has one of these on one side is about the other side.
+export const SOL_MINT = "So11111111111111111111111111111111111111112";
 const PRICED_IN = new Set([
-  "So11111111111111111111111111111111111111112", // SOL
+  SOL_MINT,
   "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // USDC
   "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", // USDT
 ]);
