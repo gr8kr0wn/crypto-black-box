@@ -5,7 +5,7 @@ import type { Report } from "@/lib/types";
 import Link from "next/link";
 
 const STEPS = [
-  "Locating the most liquid Solana pool…",
+  "Finding its main Solana pool…",
   "Pulling 7 days of hourly candles…",
   "Measuring the volume baseline…",
   "Finding the move and its ignition point…",
@@ -44,9 +44,8 @@ export default function Investigation({ q }: { q: string }) {
   if (err)
     return (
       <div className="panel mx-auto max-w-xl p-6 text-center">
-        <div className="label text-down">Case closed: no evidence</div>
+        <div className="label text-down">{/barely moved/.test(err) ? "Nothing to investigate" : /busy/.test(err) ? "Case on hold" : "Case closed: no evidence"}</div>
         <p className="mt-2 text-white/70">{err}</p>
-        <p className="mt-1 text-xs text-white/35">If it says rate limit, the free CoinGecko tier needs a minute to cool down.</p>
         <Link href="/investigate" className="btn-ghost mt-4">
           ← Back to investigations
         </Link>

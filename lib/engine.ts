@@ -105,8 +105,10 @@ export async function investigate(input: string): Promise<Report> {
   // ----- The move: the biggest run-up or drop between hourly closes -----
   const obs = observations(candles, now);
   const swing = biggestSwing(obs);
-  if (!swing || Math.abs(swing.pct) < RULES.minMovePct)
-    throw new Error(`$${symbol} barely moved in the last 7 days. Its biggest swing was ${Math.abs(swing?.pct ?? 0).toFixed(1)}%, so there's nothing to investigate.`);
+  if (!swing || Math.abs(swing.pct) < RULES.minMovePct) {
+    const size = Math.abs(swing?.pct ?? 0);
+    throw new Error(`$${symbol} barely moved in the last 7 days. Its biggest swing was ${size < 0.1 ? "under 0.1" : size.toFixed(1)}%, so there's nothing to investigate.`);
+  }
   const { i, j, up } = swing;
   const from = obs[i].p;
   const to = obs[j].p;
