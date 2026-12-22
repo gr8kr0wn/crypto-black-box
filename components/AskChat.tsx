@@ -83,7 +83,7 @@ export default function AskChat() {
                 ))}
               </div>
               {m.report && (
-                <Link href={`/investigate/${m.report.pool.address}`} className="mt-4 flex items-center justify-between rounded-xl border border-signal/30 bg-signal/5 px-4 py-3 text-sm hover:bg-signal/10">
+                <Link href={`/investigate/${m.report.token.mint}`} className="mt-4 flex items-center justify-between rounded-xl border border-signal/30 bg-signal/5 px-4 py-3 text-sm hover:bg-signal/10">
                   <span>
                     <span className="text-white">Full case file · ${m.report.token.symbol}</span>
                     <span className={`ml-2 font-mono ${m.report.move.pct >= 0 ? "up" : "down"}`}>

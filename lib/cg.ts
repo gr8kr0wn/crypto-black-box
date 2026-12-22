@@ -80,8 +80,10 @@ export type Pool = {
   name: string;
   dex: string;
   priceUsd: number;
-  fdv: number;
-  marketCap: number;
+  quotePriceUsd: number;
+  /** null when the figure describes the pool's other token. */
+  fdv: number | null;
+  marketCap: number | null;
   liquidity: number;
   createdAt: string | null;
   change: { m5: number; h1: number; h6: number; h24: number };
@@ -131,6 +133,7 @@ export function parsePool(p: any, included?: any[]): Pool {
     name: a.name || "",
     dex: r.dex?.data?.id || "",
     priceUsd: num(a.base_token_price_usd),
+    quotePriceUsd: num(a.quote_token_price_usd),
     fdv: num(a.fdv_usd),
     marketCap: num(a.market_cap_usd),
     liquidity: num(a.reserve_in_usd),
@@ -156,6 +159,41 @@ export function parsePool(p: any, included?: any[]): Pool {
 
 function poolList(json: any): Pool[] {
   return (json?.data || []).map((p: any) => parsePool(p, json.included));
+}
+
+// ---------- Which token is the case about? ----------
+// Tokens most pools are priced in. A pool that has one of these on one side is about the other side.
+const PRICED_IN = new Set([
+  "So11111111111111111111111111111111111111112", // SOL
+  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // USDC
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", // USDT
+]);
+export const isPricedIn = (mint?: string | null) => !!mint && PRICED_IN.has(mint);
+
+/**
+ * The same pool seen from one token's side, so `base` is always the token being looked at.
+ * CoinGecko's buys, price change and valuation describe the pool's base token, so they flip or drop out.
+ */
+export function orient(p: Pool, mint: string): Pool {
+  if (p.base?.address === mint || p.quote?.address !== mint) return p;
+  const flip = (x: Pool["tx24"]) => ({ buys: x.sells, sells: x.buys, buyers: x.sellers, sellers: x.buyers });
+  return {
+    ...p,
+    base: p.quote,
+    quote: p.base,
+    priceUsd: p.quotePriceUsd,
+    quotePriceUsd: p.priceUsd,
+    fdv: null,
+    marketCap: null,
+    change: { m5: 0, h1: 0, h6: 0, h24: 0 },
+    tx24: flip(p.tx24),
+    tx1: flip(p.tx1),
+  };
+}
+
+/** A bare pool address doesn't say which token is meant: take the one that isn't SOL or a dollar. */
+export function subjectSide(p: Pool): Pool {
+  return p.quote && isPricedIn(p.base?.address) && !isPricedIn(p.quote.address) ? orient(p, p.quote.address) : p;
 }
 
 // ---------- Onchain (Solana) ----------
@@ -192,10 +230,14 @@ export async function ohlcv(
   pool: string,
   timeframe: "minute" | "hour" | "day" = "hour",
   aggregate = 1,
-  limit = 168
+  limit = 168,
+  /** Which of the pool's two tokens to price. Without it, CoinGecko prices the base token. */
+  token?: string
 ): Promise<Candle[]> {
   const json = await cg(
-    `/onchain/networks/${NETWORK}/pools/${pool}/ohlcv/${timeframe}?aggregate=${aggregate}&limit=${limit}&currency=usd`,
+    `/onchain/networks/${NETWORK}/pools/${pool}/ohlcv/${timeframe}?aggregate=${aggregate}&limit=${limit}&currency=usd${
+      token ? `&token=${token}&include_empty_intervals=true` : ""
+    }`,
     120
   );
   const list: any[] = json?.data?.attributes?.ohlcv_list || [];
@@ -204,14 +246,16 @@ export async function ohlcv(
     .sort((a, b) => a.t - b.t);
 }
 
-export async function trades(pool: string): Promise<Trade[]> {
+/** The pool's last 300 swaps from the past 24 hours: all a free CoinGecko key can see. */
+export async function trades(pool: string, token: string): Promise<Trade[]> {
   const json = await cg(`/onchain/networks/${NETWORK}/pools/${pool}/trades`, 60);
   return (json?.data || [])
     .map((d: any) => {
       const a = d.attributes || {};
       return {
         t: new Date(a.block_timestamp).getTime(),
-        kind: a.kind === "sell" ? "sell" : "buy",
+        // `kind` is written from the base token's side, so read the direction off the token itself.
+        kind: a.to_token_address === token ? "buy" : a.from_token_address === token ? "sell" : a.kind === "sell" ? "sell" : "buy",
         usd: num(a.volume_in_usd),
         from: a.tx_from_address || "",
         tx: a.tx_hash || "",

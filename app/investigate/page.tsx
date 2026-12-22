@@ -1,4 +1,4 @@
-import { trendingPools } from "@/lib/cg";
+import { isPricedIn, trendingPools } from "@/lib/cg";
 import { pctf, usd } from "@/lib/format";
 import { PageHead, TokenIcon } from "@/components/ui";
 import AskBar from "@/components/AskBar";
@@ -10,7 +10,7 @@ export const revalidate = 120;
 export default async function InvestigatePage() {
   let pools: Awaited<ReturnType<typeof trendingPools>> = [];
   try {
-    pools = (await trendingPools("24h")).filter((p) => p.base);
+    pools = (await trendingPools("24h")).filter((p) => p.base && !isPricedIn(p.base.address));
   } catch {}
   const big = [...pools].sort((a, b) => Math.abs(b.change.h24) - Math.abs(a.change.h24)).slice(0, 9);
   return (

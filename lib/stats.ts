@@ -7,6 +7,12 @@ export const median = (xs: number[]) => {
 
 export const mean = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 
+export const stdev = (xs: number[]) => {
+  if (xs.length < 2) return 0;
+  const m = mean(xs);
+  return Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / (xs.length - 1));
+};
+
 export function returns(closes: number[]) {
   const r: number[] = [];
   for (let i = 1; i < closes.length; i++) {

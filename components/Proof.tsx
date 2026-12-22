@@ -4,11 +4,10 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { Buffer } from "buffer";
 import { useEffect, useState } from "react";
-import { Proof, SavedReport, reportHash } from "@/lib/client-store";
-import { short } from "@/lib/format";
+import { MEMO_PREFIX, Proof, SavedReport, sealHash, sealHashV1 } from "@/lib/seal";
+import { short, when } from "@/lib/format";
 
 const MEMO = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
-const PREFIX = "blackbox:v1:";
 
 export const explorer = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 
@@ -26,8 +25,8 @@ export function ProveButton({ report, onProof }: { report: SavedReport; onProof:
     setState("busy");
     setErr("");
     try {
-      const hash = await reportHash(report);
-      const memo = `${PREFIX}${hash}:${report.token.symbol}`;
+      const hash = await sealHash(report);
+      const memo = `${MEMO_PREFIX[2]}${hash}:${report.token.symbol}`;
       const ix = new TransactionInstruction({ programId: MEMO, keys: [{ pubkey: publicKey, isSigner: true, isWritable: false }], data: Buffer.from(memo, "utf8") });
       const tx = new Transaction().add(ix);
       const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
@@ -35,7 +34,7 @@ export function ProveButton({ report, onProof }: { report: SavedReport; onProof:
       tx.feePayer = publicKey;
       const sig = await sendTransaction(tx, connection);
       await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-      onProof({ sig, hash, cluster: "devnet", signer: publicKey.toBase58(), at: Date.now() });
+      onProof({ v: 2, sig, hash, cluster: "devnet", signer: publicKey.toBase58(), at: Date.now() });
       setState("idle");
     } catch (e: any) {
       const msg = String(e?.message || e);
@@ -55,23 +54,29 @@ export function ProveButton({ report, onProof }: { report: SavedReport; onProof:
   );
 }
 
+type Seal = { status: "checking" | "changed" | "missing" | "offline" } | { status: "ok"; by: string; at: number | null };
+
+/** Recomputes the fingerprint, finds it in the Solana transaction, and reads who signed and when from there. */
 export function ProofBadge({ report }: { report: SavedReport }) {
   const { connection } = useConnection();
-  const [status, setStatus] = useState<"checking" | "valid" | "mismatch" | "missing">("checking");
+  const [seal, setSeal] = useState<Seal>({ status: "checking" });
   const p = report.proof;
 
   useEffect(() => {
     if (!p) return;
     let alive = true;
+    const done = (s: Seal) => alive && setSeal(s);
     (async () => {
+      const hash = p.v === 2 ? await sealHash(report) : await sealHashV1(report);
+      if (hash !== p.hash) return done({ status: "changed" });
       try {
-        const hash = await reportHash(report);
-        if (hash !== p.hash) return alive && setStatus("mismatch");
         const tx = await connection.getTransaction(p.sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
-        const logs = tx?.meta?.logMessages?.join("\n") || "";
-        alive && setStatus(logs.includes(PREFIX + hash) ? "valid" : tx ? "mismatch" : "missing");
+        if (!tx) return done({ status: "missing" });
+        const memo = MEMO_PREFIX[p.v === 2 ? 2 : 1] + hash;
+        if (!tx.meta?.logMessages?.some((l) => l.includes(memo))) return done({ status: "changed" });
+        done({ status: "ok", by: tx.transaction.message.staticAccountKeys[0].toBase58(), at: tx.blockTime ? tx.blockTime * 1000 : null });
       } catch {
-        alive && setStatus("missing");
+        done({ status: "offline" });
       }
     })();
     return () => {
@@ -80,11 +85,14 @@ export function ProofBadge({ report }: { report: SavedReport }) {
   }, [p, report, connection]);
 
   if (!p) return null;
-  const tone = status === "valid" ? "border-up/40 text-up" : status === "checking" ? "border-white/15 text-white/50" : "border-down/40 text-down";
-  const text = status === "valid" ? "Verified on Solana" : status === "checking" ? "Verifying proof…" : status === "mismatch" ? "Proof mismatch: report was altered" : "Proof not found";
+  const tone = seal.status === "ok" ? "border-up/40 text-up" : seal.status === "changed" ? "border-down/40 text-down" : "border-white/15 text-white/50";
+  const text =
+    seal.status === "ok"
+      ? `${p.v === 2 ? "Unchanged" : "Headline unchanged"} since ${seal.at ? when(seal.at) : "it was anchored"} · anchored by ${short(seal.by)}`
+      : { checking: "Checking the proof…", changed: "Edited after it was anchored", missing: "Proof not found on Solana", offline: "Couldn't reach Solana to check the proof" }[seal.status];
   return (
-    <a href={explorer(p.sig)} target="_blank" rel="noreferrer" className={`chip ${tone} py-1`}>
-      ◆ {text} · {short(p.sig, 5)}
+    <a href={explorer(p.sig)} target="_blank" rel="noreferrer" className={`chip ${tone} max-w-full shrink whitespace-normal py-1`}>
+      ◆ {text}
     </a>
   );
 }

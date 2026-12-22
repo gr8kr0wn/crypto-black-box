@@ -1,5 +1,5 @@
-export function usd(n: number, digits = 2): string {
-  if (!Number.isFinite(n)) return "—";
+export function usd(n: number | null | undefined, digits = 2): string {
+  if (n == null || !Number.isFinite(n)) return "—";
   const a = Math.abs(n);
   if (a >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
   if (a >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
@@ -20,6 +20,29 @@ export function price(n: number): string {
 export function pctf(n: number, digits = 1): string {
   if (!Number.isFinite(n)) return "—";
   return `${n > 0 ? "+" : ""}${n.toFixed(digits)}%`;
+}
+
+/** Money for estimates: two figures, no false precision. */
+export function roughUsd(n: number): string {
+  if (!(n > 0)) return "$0";
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1);
+  const r = Math.round(n / step) * step;
+  const short = (x: number) => String(+x.toPrecision(2));
+  if (r >= 1e9) return `$${short(r / 1e9)}B`;
+  if (r >= 1e6) return `$${short(r / 1e6)}M`;
+  if (r >= 1e3) return `$${short(r / 1e3)}K`;
+  return `$${r}`;
+}
+
+/** A length of time in plain words: 40 minutes, 3.6 hours, 6 days. */
+export function hrs(h: number): string {
+  if (h < 1) {
+    const m = Math.max(1, Math.round(h * 60));
+    return `${m} minute${m === 1 ? "" : "s"}`;
+  }
+  if (h >= 72) return `${Math.round(h / 24)} days`;
+  const x = h < 10 ? +h.toFixed(1) : Math.round(h);
+  return `${x} hour${x === 1 ? "" : "s"}`;
 }
 
 export function ago(t: number | string | null): string {

@@ -3,12 +3,19 @@ import { useEffect, useState } from "react";
 import EventChart from "./EventChart";
 import { ProofBadge, ProveButton } from "./Proof";
 import { SavedReport, saveReport, shareUrl } from "@/lib/client-store";
-import { pctf, price, usd, when, short } from "@/lib/format";
+import { hrs, pctf, price, usd, when, short } from "@/lib/format";
 import Link from "next/link";
 import { CgBadge } from "./Attribution";
+import type { CheckNote } from "@/lib/types";
 
 const SEV: Record<string, string> = { info: "bg-white/30", signal: "bg-cyan-glow", alert: "bg-signal" };
-const CONF: Record<string, string> = { high: "text-up border-up/30", medium: "text-signal border-signal/30", low: "text-white/50 border-white/15" };
+const CONF: Record<string, string> = {
+  strong: "text-up border-up/30",
+  partial: "text-signal border-signal/30",
+  high: "text-up border-up/30",
+  medium: "text-signal border-signal/30",
+  low: "text-white/50 border-white/15",
+};
 
 export default function ReportView({ initial, saved = false }: { initial: SavedReport; saved?: boolean }) {
   const [r, setR] = useState<SavedReport>(initial);
@@ -18,6 +25,8 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
 
   const m = r.metrics;
   const up = r.move.direction === "up";
+  const old = r.v === 1;
+  const peers = r.peers ?? [];
 
   function persist(next: SavedReport) {
     setR(next);
@@ -32,7 +41,7 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
         ? url
         : `🔍 BLACK BOX REPORT · $${r.token.symbol}\n\n${r.narrative.headline}\n\n${r.hypotheses
             .slice(0, 3)
-            .map((h) => `▸ ${h.title} (${h.confidence})`)
+            .map((h) => `▸ ${h.title}`)
             .join("\n")}\n\nFull timeline ↓\n${url}\n\nData: @coingecko API`;
     await navigator.clipboard.writeText(text);
     if (!isSaved) persist(r);
@@ -42,12 +51,21 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
 
   return (
     <article className="space-y-5">
+      {old && (
+        <div className="panel border-signal/30 p-4 text-sm text-white/70">
+          This case file was made with an earlier version of the checks, and some of its explanations don&apos;t hold up.{" "}
+          <Link href={`/investigate/${r.token.mint}`} className="text-signal hover:underline">
+            Run it again →
+          </Link>
+        </div>
+      )}
       {/* Header */}
       <section className="panel grid-bg overflow-hidden p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-2">
           <span className="chip border-signal/40 text-signal">CASE FILE · {r.id.toUpperCase()}</span>
           <span className="chip text-white/50">{when(r.createdAt)}</span>
           <span className="chip text-white/50">{r.narrative.engine === "ai" ? `AI · ${r.narrative.model}` : "Rule-based analyst"}</span>
+          {r.closestTo && <span className="chip border-signal/30 text-signal">closest match for “{r.closestTo.slice(0, 24)}”</span>}
           <ProofBadge report={r} />
         </div>
         <div className="mt-5 flex items-start gap-4">
@@ -68,9 +86,18 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat label="The move" value={pctf(r.move.pct, 0)} tone={up ? "up" : "down"} sub={`${r.move.hours}h · ${price(r.move.fromPrice)} → ${price(r.move.toPrice)}`} />
           <Stat label="Volume vs baseline" value={`${m.volMultiple.toFixed(1)}×`} sub={`peak ${usd(m.peakHourlyVol)}/h`} />
-          <Stat label="SOL in same window" value={pctf(m.solChangeDuringMove)} sub={`corr ${m.corrWithSol.toFixed(2)}`} />
-          <Stat label="Since extreme" value={pctf(r.move.retraceFromExtremePct, 0)} tone={r.move.retraceFromExtremePct >= 0 ? "up" : "down"} sub={`now ${price(r.pool.priceUsd)}`} />
+          <Stat
+            label="SOL, same hours"
+            value={m.solChangeDuringMove == null ? "—" : pctf(m.solChangeDuringMove)}
+            sub={old ? undefined : m.peerChangeDuringMove == null ? "comparison didn't load" : `middle of ${peers.length} tokens ${pctf(m.peerChangeDuringMove)}`}
+          />
+          <Stat label={up ? "Since the peak" : "Since the low"} value={pctf(r.move.retraceFromExtremePct, 0)} tone={r.move.retraceFromExtremePct >= 0 ? "up" : "down"} sub={`now ${price(r.pool.priceUsd)}`} />
         </div>
+        {r.unusual && (
+          <p className="mt-3 font-mono text-[11px] leading-relaxed text-white/45">
+            How unusual? Bigger than the week&apos;s largest swing in {r.unusual.bigger} of {r.unusual.of} established Solana tokens.
+          </p>
+        )}
         <div className="mt-5 flex flex-wrap gap-2">
           {!isSaved && (
             <button className="btn-primary" onClick={() => persist(r)}>
@@ -121,26 +148,30 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
         <section className="panel lg:col-span-2">
           <div className="panel-head">
             <span>Possible explanations</span>
-            <span className="normal-case tracking-normal text-white/30">ranked by evidence</span>
+            <span className="normal-case tracking-normal text-white/30">{old ? "earlier version" : "five checks, same hours as the move"}</span>
           </div>
           <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
-            {r.hypotheses.length === 0 && <p className="text-sm text-white/50">No single explanation stands out. The move looks like ordinary noise.</p>}
+            {r.hypotheses.length === 0 && (
+              <p className="text-sm text-white/60 sm:col-span-2">None of the five checks explains this move. The trigger was probably outside the market data, like news, a listing or a post.</p>
+            )}
             {r.hypotheses.map((h) => (
               <div key={h.id} className="rounded-xl border border-white/[0.06] bg-ink-850 p-4">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
                   <div className="font-medium text-white">{h.title}</div>
                   <span className={`chip ${CONF[h.confidence]}`}>{h.confidence}</span>
                 </div>
-                <div className="mt-2 h-1 rounded bg-white/5">
-                  <div className="h-1 rounded bg-signal" style={{ width: `${Math.round(h.score * 100)}%` }} />
-                </div>
-                <ul className="mt-3 space-y-1 text-[13px] text-white/55">
+                <ul className="mt-3 space-y-1 text-[13px] text-white/60">
                   {h.evidence.map((e, i) => (
                     <li key={i}>▸ {e}</li>
                   ))}
                 </ul>
+                {h.caveat && <p className="mt-3 border-t border-white/[0.06] pt-2 text-[12px] text-white/40">{h.caveat}</p>}
               </div>
             ))}
+          </div>
+          <div className="grid gap-x-6 gap-y-5 border-t border-white/[0.06] px-5 py-5 empty:hidden sm:grid-cols-2">
+            <Notes label="Ruled out" mark="✕" items={r.ruledOut} />
+            <Notes label="Couldn't check" mark="?" items={r.unchecked} />
           </div>
         </section>
 
@@ -152,12 +183,12 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
               <Kv k="Liquidity" v={usd(r.pool.liquidity)} />
               <Kv k="Vol / liquidity" v={`${m.volToLiquidity.toFixed(1)}×`} />
               <Kv k="FDV" v={usd(r.pool.fdv)} />
-              <Kv k="Buy share" v={m.buyShare24 != null ? `${m.buyShare24.toFixed(0)}%` : "—"} />
-              <Kv k="Traders (recent)" v={m.uniqueTraders != null ? String(m.uniqueTraders) : "—"} />
-              <Kv k="Top-5 wallet share" v={m.topWalletShare != null ? `${m.topWalletShare.toFixed(0)}%` : "—"} />
+              <Kv k="Buys, 24h" v={m.buyShare24 != null ? `${m.buyShare24.toFixed(0)}% of swaps` : "—"} />
+              <Kv k="Volume before" v={m.volBeforeMultiple != null ? `${m.volBeforeMultiple.toFixed(1)}× typical` : "—"} note="6 hours before the move" />
+              <Kv k="Buyers / sellers" v={m.buyers24 && m.sellers24 ? `${m.buyers24.toLocaleString()} / ${m.sellers24.toLocaleString()}` : "—"} note="wallets, last 24h" />
+              <Kv k="Top 5 wallets" v={m.swaps ? `${Math.round(m.swaps.top5 * 100)}% of volume` : "—"} note={m.swaps ? `last ${m.swaps.swaps} swaps, ${hrs(m.swaps.hours)}` : undefined} />
               <Kv k="Holders" v={m.holders != null ? m.holders.toLocaleString() : "—"} />
               <Kv k="Top-10 holders" v={m.top10Pct != null ? `${m.top10Pct.toFixed(0)}%` : "—"} />
-              <Kv k="Volume lead" v={m.leadHours ? `${m.leadHours}h` : "none"} />
             </dl>
           </div>
           {r.flags.length > 0 && (
@@ -175,15 +206,22 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
               </ul>
             </div>
           )}
-          {r.coMovers.length > 0 && (
+          {peers.length > 0 && (
             <div className="panel">
-              <div className="panel-head">Moving together</div>
+              <div className="panel-head"><span>Same hours, other tokens</span><CgBadge /></div>
               <div className="flex flex-wrap gap-2 px-5 pb-5">
-                {r.coMovers.map((c) => (
-                  <Link key={c.pool} href={`/investigate/${c.pool}`} className="chip hover:border-white/30">
-                    ${c.symbol} <span className={c.change >= 0 ? "up" : "down"}>{pctf(c.change, 0)}</span>
-                  </Link>
-                ))}
+                {m.solChangeDuringMove != null && (
+                  <span className="chip">
+                    SOL <span className={m.solChangeDuringMove >= 0 ? "up" : "down"}>{pctf(m.solChangeDuringMove)}</span>
+                  </span>
+                )}
+                {[...peers]
+                  .sort((x, y) => y.change - x.change)
+                  .map((c) => (
+                    <Link key={c.mint} href={`/investigate/${c.mint}`} className="chip hover:border-white/30">
+                      ${c.symbol} <span className={c.change >= 0 ? "up" : "down"}>{pctf(c.change)}</span>
+                    </Link>
+                  ))}
               </div>
             </div>
           )}
@@ -197,7 +235,10 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
             <li key={i}>? {q}</li>
           ))}
         </ul>
-        <p className="mt-4 text-[11px] text-white/30">{r.disclaimer}</p>
+        <p className="mt-4 text-[11px] text-white/30">
+          {r.disclaimer}
+          {r.proof && " The Solana proof shows the report hasn't changed since that wallet anchored it. It doesn't vouch for the numbers."}
+        </p>
       </section>
     </article>
   );
@@ -213,11 +254,31 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
   );
 }
 
-function Kv({ k, v }: { k: string; v: string }) {
+function Kv({ k, v, note }: { k: string; v: string; note?: string }) {
   return (
     <div>
       <dt className="label">{k}</dt>
       <dd className="font-mono text-white/85">{v}</dd>
+      {note && <dd className="mt-0.5 text-[11px] text-white/35">{note}</dd>}
+    </div>
+  );
+}
+
+function Notes({ label, mark, items }: { label: string; mark: string; items?: CheckNote[] }) {
+  if (!items?.length) return null;
+  return (
+    <div>
+      <div className="label mb-2">{label}</div>
+      <ul className="space-y-2.5 text-[13px]">
+        {items.map((c) => (
+          <li key={c.id} className="flex gap-2">
+            <span className="w-3 shrink-0 text-center font-mono text-white/35">{mark}</span>
+            <span>
+              <span className="text-white/80">{c.title}.</span> <span className="text-white/45">{c.reason}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

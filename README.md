@@ -1,5 +1,9 @@
 # THE CRYPTO BLACK BOX
 
+> [!NOTE]
+> **This branch, `post-submission-fixes`, was made after the hackathon deadline and is not part of the entry.**
+> The submitted version is [`main`](https://github.com/gr8kr0wn/crypto-black-box/tree/main), unchanged since 12 December 2026 (commit `e8a1557`). It is also what runs on the live site.
+
 **Every pump has a history. Every trend has a beginning.**
 
 *Don't just watch the market. Understand what's moving it.*

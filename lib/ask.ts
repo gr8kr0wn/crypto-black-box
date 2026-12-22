@@ -56,7 +56,7 @@ export async function ask(question: string, history: { role: "user" | "assistant
             role: "user",
             content: `Question: ${question}\n\nInvestigation file:\nHeadline: ${report.narrative.headline}\nSummary: ${report.narrative.summary}\nTimeline:\n${report.timeline
               .map((e) => `- ${new Date(e.t).toISOString().slice(0, 16)}Z ${e.title}: ${e.detail}`)
-              .join("\n")}\nPossible explanations:\n${report.hypotheses.map((h) => `- ${h.title} (${h.confidence}): ${h.evidence.join(" ")}`).join("\n")}\nFlags: ${report.flags.map((f) => f.title).join(", ") || "none"}\n\nAnswer the question directly in 2-4 short paragraphs, citing numbers. Separate paragraphs with a blank line.`,
+              .join("\n")}\nExplanations that fit:\n${report.hypotheses.map((h) => `- ${h.title} (${h.confidence}): ${h.evidence.join(" ")} ${h.caveat ?? ""}`).join("\n") || "- none"}\nRuled out:\n${(report.ruledOut ?? []).map((c) => `- ${c.title}: ${c.reason}`).join("\n") || "- none"}\nCouldn't check:\n${(report.unchecked ?? []).map((c) => `- ${c.title}: ${c.reason}`).join("\n") || "- none"}\nFlags: ${report.flags.map((f) => f.title).join(", ") || "none"}\n\nAnswer the question directly in 2-4 short paragraphs, citing numbers. Separate paragraphs with a blank line.`,
           },
         ],
         { maxTokens: 600 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { global, trendingPools, trendingSearch, Pool } from "@/lib/cg";
+import { global, isPricedIn, trendingPools, trendingSearch, Pool } from "@/lib/cg";
 import { narrativeRadar } from "@/lib/radar";
 import { pctf, usd, ago } from "@/lib/format";
 import { ErrorBox, InvestigateLink, PageHead, TokenIcon } from "@/components/ui";
@@ -25,7 +25,7 @@ async function safe<T>(p: Promise<T>): Promise<T | null> {
 
 export default async function Overview() {
   const [g, pools, radar, trend] = await Promise.all([safe(global()), safe(trendingPools("24h")), safe(narrativeRadar()), safe(trendingSearch())]);
-  const feed = (pools || []).filter((p) => p.base).map((p) => ({ p, score: anomaly(p) })).sort((a, b) => b.score - a.score).slice(0, 12);
+  const feed = (pools || []).filter((p) => p.base && !isPricedIn(p.base.address)).map((p) => ({ p, score: anomaly(p) })).sort((a, b) => b.score - a.score).slice(0, 12);
 
   return (
     <>

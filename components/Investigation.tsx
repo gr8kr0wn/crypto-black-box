@@ -11,7 +11,7 @@ const STEPS = [
   "Finding the move and its ignition point…",
   "Reading recent swaps and wallet concentration…",
   "Benchmarking against SOL…",
-  "Checking for co-moving tokens…",
+  "Comparing with ten other Solana tokens…",
   "Writing the case file…",
 ];
 
