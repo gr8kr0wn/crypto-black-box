@@ -10,12 +10,12 @@ const real = globalThis.fetch;
 afterEach(() => void (globalThis.fetch = real));
 
 /** Two weeks of hourly candles. `price` and `volume` take the hours left until now: 335 is the oldest, 0 is this hour. */
-function market(price: (ago: number) => number, volume: (ago: number) => number) {
+function market(price: (ago: number) => number, volume: (ago: number) => number, { hours = 336, opened = "2023-11-20T00:00:00Z" } = {}) {
   const thisHour = Math.floor(Date.now() / HOUR) * HOUR;
   const asked: string[] = [];
-  const candles = Array.from({ length: 336 }, (_, ago) => [(thisHour - ago * HOUR) / 1000, price(ago + 1), Math.max(price(ago + 1), price(ago)), Math.min(price(ago + 1), price(ago)), price(ago), volume(ago)]);
+  const candles = Array.from({ length: hours }, (_, ago) => [(thisHour - ago * HOUR) / 1000, price(ago + 1), Math.max(price(ago + 1), price(ago)), Math.min(price(ago + 1), price(ago)), price(ago), volume(ago)]);
   const pool = {
-    attributes: { address: "pool", name: "WIF / SOL", base_token_price_usd: String(price(0)), quote_token_price_usd: "60", reserve_in_usd: "3000000", pool_created_at: "2023-11-20T00:00:00Z", volume_usd: { h24: "50000" }, transactions: { h24: { buys: 50, sells: 50, buyers: 40, sellers: 40 } } },
+    attributes: { address: "pool", name: "WIF / SOL", base_token_price_usd: String(price(0)), quote_token_price_usd: "60", reserve_in_usd: "3000000", pool_created_at: opened, volume_usd: { h24: "50000" }, transactions: { h24: { buys: 50, sells: 50, buyers: 40, sellers: 40 } } },
     relationships: { base_token: { data: { id: `solana_${MINT}` } }, quote_token: { data: { id: `solana_${SOL}` } }, dex: { data: { id: "raydium" } } },
   };
   const included = [{ id: `solana_${MINT}`, attributes: { address: MINT, symbol: "WIF", name: "dogwifhat" } }, { id: `solana_${SOL}`, attributes: { address: SOL, symbol: "SOL", name: "Wrapped SOL" } }];
@@ -50,4 +50,15 @@ test("a bigger swing from the week before is not the move, and doesn't reach the
   assert.equal(Math.round(r.move.pct / 5) * 5, 20);
   const oldest = Date.now() - 7 * 24 * HOUR - 2 * HOUR;
   assert.ok(r.move.startT >= oldest && r.series.every((p) => p.t >= oldest));
+});
+
+test("nothing on the timeline happens before the pool opened", async () => {
+  // Opened 25 minutes into its first candle, and ran from the first trade.
+  const opened = Math.floor(Date.now() / HOUR) * HOUR - 19 * HOUR + 25 * 60_000;
+  market((ago) => 1 + (20 - Math.min(20, ago)), (ago) => (ago > 15 ? 90_000 : 2_000), { hours: 20, opened: new Date(opened).toISOString() });
+  const r = await investigate(MINT);
+  assert.equal(r.timeline[0].title, "Pool opened");
+  assert.ok(r.timeline.every((e) => e.t >= opened), JSON.stringify(r.timeline.map((e) => [new Date(e.t).toISOString(), e.title])));
+  assert.equal(r.move.startT, opened);
+  assert.ok(r.hypotheses.some((h) => h.id === "new_pool"));
 });

@@ -109,7 +109,11 @@ export async function investigate(input: string): Promise<Report> {
   if (candles.length < 4) throw new Error(`$${symbol} doesn't have enough history yet. Try again once it has traded for a few hours.`);
 
   // ----- The move: the biggest run-up or drop between hourly closes -----
+  const created = pool.createdAt ? new Date(pool.createdAt).getTime() : null;
+  // Candles start on the hour. A pool's first one can start before the pool did, and nothing happened before it opened.
+  const notBeforeOpening = (t: number) => (created && t < created && created - t < HOUR ? created : t);
   const obs = observations(candles, now);
+  obs[0] = { ...obs[0], t: notBeforeOpening(obs[0].t) };
   const swing = biggestSwing(obs);
   if (!swing || Math.abs(swing.pct) < RULES.minMovePct) {
     const size = Math.abs(swing?.pct ?? 0);
@@ -138,7 +142,6 @@ export async function investigate(input: string): Promise<Report> {
   const breakout = range.length >= 12 ? during.find((c) => (up ? c.c > edge : c.c < edge)) ?? null : null;
 
   // ----- The five checks -----
-  const created = pool.createdAt ? new Date(pool.createdAt).getTime() : null;
   const isSol = token.address === SOL_MINT;
   const market = checkMarket(move, obs, sol, peers, isSol);
   // The pool's price in its own money: SOL for a SOL pool, dollars otherwise.
@@ -192,6 +195,7 @@ export async function investigate(input: string): Promise<Report> {
   const dayAgo = priceAt(obs, now - 24 * HOUR) ?? obs[0].p;
   const change24 = pct(dayAgo, latest);
   tl.push({ t: now, kind: "now", title: "Now", detail: `${pctf(change24)} in 24h on ${usd(pool.volume.h24)} of volume. ${usd(pool.liquidity)} of liquidity.`, severity: "info" });
+  for (const e of tl) e.t = notBeforeOpening(e.t);
   tl.sort((a, b) => a.t - b.t);
 
   // ----- Flags -----
