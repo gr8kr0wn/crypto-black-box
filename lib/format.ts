@@ -34,6 +34,16 @@ export function roughUsd(n: number): string {
   return `$${r}`;
 }
 
+/** A typical hour under this counts as this much, so a pool that was asleep doesn't turn every trade into a huge multiple. */
+export const MIN_TYPICAL_USD = 50;
+export const typicalUsd = (n: number) => (n <= MIN_TYPICAL_USD ? `under $${MIN_TYPICAL_USD}` : usd(n));
+
+/** How many times bigger: 4.2×, 86×, over 11,000×. */
+export function times(x: number): string {
+  if (x >= 1000) return `over ${(Math.floor(x / 1000) * 1000).toLocaleString("en-US")}×`;
+  return `${x >= 100 ? Math.round(x) : x.toFixed(1)}×`;
+}
+
 /** A length of time in plain words: 40 minutes, 3.6 hours, 6 days. */
 export function hrs(h: number): string {
   if (h < 1) {

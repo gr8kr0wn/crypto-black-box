@@ -70,6 +70,9 @@ test("nothing on the timeline happens before the pool opened", async () => {
   assert.ok(r.timeline.every((e) => e.t >= opened), JSON.stringify(r.timeline.map((e) => [new Date(e.t).toISOString(), e.title])));
   assert.equal(r.move.startT, opened);
   assert.ok(r.hypotheses.some((h) => h.id === "new_pool"));
+  // There was no "before", so nothing may be compared with one.
+  assert.equal(r.metrics.hasBefore, false);
+  assert.doesNotMatch([...r.narrative.story, ...r.timeline.map((e) => `${e.title} ${e.detail}`)].join(" "), /typical|Before the move/);
 });
 
 test("without an AI, the Ask page still answers why", async () => {
@@ -80,4 +83,12 @@ test("without an AI, the Ask page still answers why", async () => {
   assert.ok(answer.some((p) => p.startsWith(`${report!.hypotheses[0].title}.`)), answer.join(" | "));
   assert.ok(answer.some((p) => p.startsWith("Ruled out:")), answer.join(" | "));
   assert.equal(answer.join(" ").split(report!.hypotheses[0].evidence[0]).length, 2, "the evidence is said once");
+});
+
+test("a pool that was asleep isn't given a made-up typical hour", async () => {
+  market((ago) => (ago > 60 ? wobble(ago) : wobble(ago) * (1 + (60 - ago) / 20)), (ago) => (ago > 60 ? 0.01 : 550_000));
+  const r = await investigate(MINT);
+  assert.match(r.narrative.story[0], /a typical hour saw under \$50 of \$WIF traded/);
+  assert.ok(r.timeline.some((e) => /over 11,000× (typical|a typical hour)/.test(`${e.title} ${e.detail}`)), JSON.stringify(r.timeline.map((e) => [e.title, e.detail])));
+  assert.match(r.ruledOut!.find((c) => c.id === "volume_first")!.reason, /saw under \$1 traded, against under \$50 in a typical 6 hours/);
 });

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import EventChart from "./EventChart";
 import { ProofBadge, ProveButton } from "./Proof";
 import { SavedReport, saveReport, shareUrl } from "@/lib/client-store";
-import { hrs, pctf, price, usd, when, short } from "@/lib/format";
+import { hrs, pctf, price, usd, when, short, times } from "@/lib/format";
 import Link from "next/link";
 import { CgBadge } from "./Attribution";
 import type { CheckNote } from "@/lib/types";
@@ -85,7 +85,11 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
         </div>
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat label="The move" value={pctf(r.move.pct, 0)} tone={up ? "up" : "down"} sub={`${r.move.hours}h · ${price(r.move.fromPrice)} → ${price(r.move.toPrice)}`} />
-          <Stat label="Volume vs baseline" value={`${m.volMultiple.toFixed(1)}×`} sub={`peak ${usd(m.peakHourlyVol)}/h`} />
+          {m.hasBefore === false ? (
+            <Stat label="Busiest hour" value={usd(m.peakHourlyVol)} sub="nothing before to compare" />
+          ) : (
+            <Stat label="Volume vs baseline" value={times(m.volMultiple)} sub={`peak ${usd(m.peakHourlyVol)}/h`} />
+          )}
           <Stat
             label="SOL, same hours"
             value={m.solChangeDuringMove == null ? "—" : pctf(m.solChangeDuringMove)}
@@ -184,7 +188,7 @@ export default function ReportView({ initial, saved = false }: { initial: SavedR
               <Kv k="Vol / liquidity" v={`${m.volToLiquidity.toFixed(1)}×`} />
               <Kv k="FDV" v={usd(r.pool.fdv)} />
               <Kv k="Buys, 24h" v={m.buyShare24 != null ? `${m.buyShare24.toFixed(0)}% of swaps` : "—"} />
-              <Kv k="Volume before" v={m.volBeforeMultiple != null ? `${m.volBeforeMultiple.toFixed(1)}× typical` : "—"} note="6 hours before the move" />
+              <Kv k="Volume before" v={m.volBeforeMultiple != null ? `${times(m.volBeforeMultiple)} typical` : "—"} note="6 hours before the move" />
               <Kv k="Buyers / sellers" v={m.buyers24 && m.sellers24 ? `${m.buyers24.toLocaleString()} / ${m.sellers24.toLocaleString()}` : "—"} note="wallets, last 24h" />
               <Kv k="Top 5 wallets" v={m.swaps ? `${Math.round(m.swaps.top5 * 100)}% of volume` : "—"} note={m.swaps ? `last ${m.swaps.swaps} swaps, ${hrs(m.swaps.hours)}` : undefined} />
               <Kv k="Holders" v={m.holders != null ? m.holders.toLocaleString() : "—"} />

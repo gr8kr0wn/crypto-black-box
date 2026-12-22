@@ -1,7 +1,7 @@
 # THE CRYPTO BLACK BOX
 
 > [!NOTE]
-> **This branch, `post-submission-fixes`, was made after the hackathon deadline and is not part of the entry.**
+> **This branch, `post-submission-fixes`, is an upgrade made after the hackathon deadline. It isn't part of the entry, and it will be merged into `main` right after the results are announced.**
 > The submitted version is [`main`](https://github.com/gr8kr0wn/crypto-black-box/tree/main), unchanged since 12 December 2026 (commit `e8a1557`). It is also what runs on the live site.
 
 **Every pump has a history. Every trend has a beginning.**
@@ -26,7 +26,7 @@ Built for **Long Tail: a CoinGecko API Hackathon on Solana** (Superteam × CoinG
 
 ## Screenshots
 
-| Overview: anomaly feed and narrative radar | Investigation: AI case file for $WIF |
+| Overview: anomaly feed and narrative radar | Investigation: case file for $WIF |
 |---|---|
 | ![Overview](docs/screenshots/01-overview.png) | ![Investigation](docs/screenshots/02-investigation.png) |
 | **Narrative Radar: where capital is rotating** | **Relationships: what moves together** |

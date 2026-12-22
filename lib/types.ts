@@ -86,6 +86,8 @@ export type Report = {
     change24: number;
     volume24: number;
     baselineHourlyVol: number;
+    /** False when there was too little trading before the move to say what a normal hour looks like. The baseline then comes from the hours after it, and isn't shown. */
+    hasBefore?: boolean;
     peakHourlyVol: number;
     volMultiple: number;
     solChangeDuringMove: number | null;

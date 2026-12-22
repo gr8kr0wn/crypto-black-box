@@ -19,7 +19,7 @@ import {
 } from "./checks";
 import { median, pct } from "./stats";
 import { Flag, Report, TimelineEvent } from "./types";
-import { hrs, pctf, usd } from "./format";
+import { hrs, MIN_TYPICAL_USD, pctf, times, typicalUsd, usd } from "./format";
 import { narrate } from "./ai";
 
 // ---------- Which token? ----------
@@ -130,8 +130,9 @@ export async function investigate(input: string): Promise<Report> {
   const retrace = pct(to, latest);
 
   // ----- Volume -----
-  const quiet = before.slice(-48).length >= 6 ? before.slice(-48) : candles.length - during.length >= 6 ? [...before, ...candles.slice(j)] : candles;
-  const baseline = Math.max(median(quiet.map((c) => c.v)), 50);
+  const hasBefore = before.length >= 6;
+  const quiet = hasBefore ? before.slice(-48) : candles.length - during.length >= 6 ? [...before, ...candles.slice(j)] : candles;
+  const baseline = Math.max(median(quiet.map((c) => c.v)), MIN_TYPICAL_USD);
   const peakVol = during.reduce((m, c) => (c.v > m.v ? c : m), during[0]);
   const volMultiple = peakVol.v / baseline;
   const ahead = (c: Candle) => (up ? body(c) : -body(c));
@@ -166,17 +167,17 @@ export async function investigate(input: string): Promise<Report> {
   const tl: TimelineEvent[] = [];
   if (created && created >= priced[0].t - HOUR)
     tl.push({ t: created, kind: "launch", title: "Pool opened", detail: `${pool.name} opened on ${pool.dex || "a Solana DEX"}.`, severity: "signal" });
-  if (before.length)
-    tl.push({ t: before[Math.max(0, before.length - 48)].t, kind: "baseline", title: "Before the move", detail: `A typical hour saw ${usd(baseline)} traded.`, severity: "info" });
+  if (hasBefore)
+    tl.push({ t: before[Math.max(0, before.length - 48)].t, kind: "baseline", title: "Before the move", detail: `A typical hour saw ${typicalUsd(baseline)} traded.`, severity: "info" });
   if (volumeFirst.fits)
-    tl.push({ t: before[before.length - RULES.volumeFirst.hours].t, kind: "precursor", title: "Volume rose first", detail: `${volumeFirst.multiple!.toFixed(1)}× a typical ${RULES.volumeFirst.hours} hours, while the price held still.`, severity: "signal" });
+    tl.push({ t: before[before.length - RULES.volumeFirst.hours].t, kind: "precursor", title: "Volume rose first", detail: `${times(volumeFirst.multiple!)} a typical ${RULES.volumeFirst.hours} hours, while the price held still.`, severity: "signal" });
   tl.push({ t: move.startT, kind: "trough", title: up ? "The move starts from the low" : "The drop starts from the high", detail: `Price near ${usd(from)}.`, severity: "info" });
   if (ignition)
-    tl.push({ t: ignition.t, kind: "ignition", title: "First big hour", detail: `${pctf(body(ignition))} on ${usd(ignition.v)} of volume, ${(ignition.v / baseline).toFixed(1)}× a typical hour.`, severity: "alert" });
+    tl.push({ t: ignition.t, kind: "ignition", title: "First big hour", detail: `${pctf(body(ignition))} on ${usd(ignition.v)} of volume${hasBefore ? `, ${times(ignition.v / baseline)} a typical hour` : ""}.`, severity: "alert" });
   if (breakout)
     tl.push({ t: breakout.t, kind: "breakout", title: up ? "Broke above its earlier range" : "Broke below its earlier range", detail: `Closed ${up ? "above every high" : "below every low"} of the ${hrs((move.startT - range[0].t) / HOUR)} before.`, severity: "signal" });
   if (volMultiple >= 3 && peakVol.t !== ignition?.t)
-    tl.push({ t: peakVol.t, kind: "volume_spike", title: `Busiest hour, ${volMultiple.toFixed(1)}× typical`, detail: `${usd(peakVol.v)} traded in one hour.`, severity: "alert" });
+    tl.push({ t: peakVol.t, kind: "volume_spike", title: hasBefore ? `Busiest hour, ${times(volMultiple)} typical` : "Busiest hour", detail: `${usd(peakVol.v)} traded in one hour.`, severity: "alert" });
   if (ahead(bigHour) > 5 && bigHour.t !== ignition?.t)
     tl.push({ t: bigHour.t, kind: "peak_hour", title: up ? "Biggest hourly gain" : "Biggest hourly drop", detail: `${pctf(body(bigHour))} in one hour.`, severity: "signal" });
   tl.push({
@@ -236,6 +237,7 @@ export async function investigate(input: string): Promise<Report> {
       change24,
       volume24: pool.volume.h24,
       baselineHourlyVol: baseline,
+      hasBefore,
       peakHourlyVol: peakVol.v,
       volMultiple,
       solChangeDuringMove: market.solPct,

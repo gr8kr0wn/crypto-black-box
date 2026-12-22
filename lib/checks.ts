@@ -5,7 +5,7 @@
 import type { Candle, Trade } from "./cg";
 import type { CheckNote, Hypothesis } from "./types";
 import { corr, median, stdev } from "./stats";
-import { hrs, pctf, roughUsd, usd } from "./format";
+import { hrs, MIN_TYPICAL_USD, pctf, roughUsd, typicalUsd, usd } from "./format";
 
 export const HOUR = 3.6e6;
 
@@ -272,11 +272,11 @@ export function checkVolumeFirst(move: Move, before: Candle[]): Check & { multip
 
   const last = before.slice(-h);
   const sum = last.reduce((s, c) => s + c.v, 0);
-  const typical = Math.max(median(windows), 50);
+  const typical = Math.max(median(windows), MIN_TYPICAL_USD);
   const multiple = sum / typical;
   const asBusy = windows.filter((w) => w >= sum).length;
   const rare = asBusy / windows.length;
-  const lead = `The ${h} hours before saw ${usd(sum)} traded, against a typical ${usd(typical)}`;
+  const lead = `The ${h} hours before saw ${sum < 1 ? "under $1" : usd(sum)} traded, against ${typicalUsd(typical)} in a typical ${h} hours`;
 
   if (multiple < R.partial || rare > R.partialRare) return { fits: false, id: "volume_first", title, reason: `${lead}.`, multiple };
 

@@ -1,5 +1,5 @@
 import type { Narrative, Report } from "./types";
-import { pctf, usd, when } from "./format";
+import { pctf, times, typicalUsd, usd, when } from "./format";
 
 const BASE = (process.env.AI_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, "");
 const KEY = process.env.AI_API_KEY || "";
@@ -69,7 +69,11 @@ function evidencePack(r: Evidence) {
     },
     howUnusual: r.unusual ? `Bigger than the largest swing of ${r.unusual.bigger} of ${r.unusual.of} established Solana tokens this week` : null,
     sameHours: { solPercent: two(m.solChangeDuringMove), middleEstablishedTokenPercent: two(m.peerChangeDuringMove) },
-    volume: { typicalHourUsd: Math.round(m.baselineHourlyVol), busiestHourUsd: Math.round(m.peakHourlyVol), busiestHourMultiple: two(m.volMultiple) },
+    volume: {
+      typicalHourBeforeTheMove: m.hasBefore === false ? "unknown, there was hardly any trading before it" : typicalUsd(m.baselineHourlyVol),
+      busiestHour: usd(m.peakHourlyVol),
+      busiestHourAgainstTypical: m.hasBefore === false ? null : times(m.volMultiple),
+    },
     timeline: r.timeline.map((e) => `${when(e.t)}: ${e.title}. ${e.detail}`),
     explanations: r.hypotheses.map((h) => ({ title: h.title, strength: h.confidence, evidence: h.evidence, caveat: h.caveat })),
     ruledOut: (r.ruledOut ?? []).map((c) => `${c.title}: ${c.reason}`),
@@ -137,8 +141,10 @@ export function rulesNarrative(r: Evidence): Narrative {
   const summary = `${sym} ${did} over ${r.move.hours} hours${scale} ${top ? top.evidence[0] : "None of the checks explains it, so the trigger was probably outside the market data."}`;
 
   const story: string[] = [
-    `Before the move, a typical hour saw about ${usd(m.baselineHourlyVol)} of ${sym} traded.`,
-    `Then the price went from ${usd(r.move.fromPrice)} to ${usd(r.move.toPrice)}. The busiest hour saw ${usd(m.peakHourlyVol)}, ${m.volMultiple.toFixed(1)}× a typical one.`,
+    m.hasBefore === false
+      ? `There was hardly any trading in ${sym} before this, so there's no normal hour to compare the move with.`
+      : `Before the move, a typical hour saw ${typicalUsd(m.baselineHourlyVol)} of ${sym} traded.`,
+    `${m.hasBefore === false ? "The" : "Then the"} price went from ${usd(r.move.fromPrice)} to ${usd(r.move.toPrice)}. The busiest hour saw ${usd(m.peakHourlyVol)}${m.hasBefore === false ? "" : `, ${times(m.volMultiple)} a typical one`}.`,
   ];
   for (const h of r.hypotheses.slice(0, 2)) story.push([`${h.title}.`, ...h.evidence, h.caveat].filter(Boolean).join(" "));
   if (r.ruledOut?.length) story.push(`Ruled out: ${r.ruledOut.map((c) => c.title.charAt(0).toLowerCase() + c.title.slice(1)).join(", ")}.`);
