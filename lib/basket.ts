@@ -19,9 +19,9 @@ export const BASKET = [
   { id: "fartcoin", symbol: "FARTCOIN", mint: "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump" },
 ];
 
-/** A week of hourly prices for SOL and the ten, leaving out the token under investigation. */
+/** Hourly prices for SOL and the ten, leaving out the token under investigation. A day more than the week, so they reach back to the first hour a move can start. */
 export async function yardstick(except: string): Promise<{ sol: Obs[]; peers: Peer[] }> {
-  const week = (id: string) => marketChart(id, 7).catch(() => [] as Obs[]);
-  const [sol, ...rest] = await Promise.all([week("solana"), ...BASKET.map((b) => week(b.id))]);
+  const prices = (id: string) => marketChart(id, 8).catch(() => [] as Obs[]);
+  const [sol, ...rest] = await Promise.all([prices("solana"), ...BASKET.map((b) => prices(b.id))]);
   return { sol, peers: BASKET.map((b, i) => ({ symbol: b.symbol, mint: b.mint, obs: rest[i] })).filter((p) => p.mint !== except && p.obs.length > 24) };
 }

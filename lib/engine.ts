@@ -253,7 +253,7 @@ export async function investigate(input: string): Promise<Report> {
     hypotheses,
     ruledOut,
     unchecked,
-    unusual: unusual(move.pct, peers),
+    unusual: unusual(move.pct, peers.map((p) => ({ ...p, obs: p.obs.filter((o) => o.t >= weekStart) }))),
     peers: peers
       .map((p) => ({ symbol: p.symbol, mint: p.mint, change: changeOver(p.obs, move.startT, move.endT) }))
       .filter((p): p is { symbol: string; mint: string; change: number } => p.change != null),

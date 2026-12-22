@@ -52,7 +52,7 @@ CoinGecko API is the product's only market data source. Every screen is built fr
 | Feature | CoinGecko endpoints |
 |---|---|
 | Investigations (event reconstruction) | `/onchain/search/pools`, `/onchain/networks/solana/tokens/{mint}/pools`, `/onchain/networks/solana/pools/{pool}/ohlcv/hour`, `/onchain/networks/solana/pools/{pool}/trades`, `/onchain/networks/solana/tokens/{mint}/info` |
-| Comparison with SOL and ten established tokens | `/coins/{id}/market_chart` (7 days, hourly) |
+| Comparison with SOL and ten established tokens | `/coins/{id}/market_chart` (8 days, hourly) |
 | Anomaly feed, Relationships graph | `/onchain/networks/solana/trending_pools` plus per-pool hourly OHLCV |
 | Narrative Radar | `/coins/categories`, `/coins/markets?category=…`, `/search/trending` |
 | Market overview | `/global`, `/search/trending` |

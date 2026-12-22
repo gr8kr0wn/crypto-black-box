@@ -23,13 +23,18 @@ function market(price: (ago: number) => number, volume: (ago: number) => number,
   globalThis.fetch = (async (url: string) => {
     asked.push(String(url));
     const answer = String(url).includes("/ohlcv/") ? { data: { attributes: { ohlcv_list: candles } } }
-      : String(url).includes("/market_chart") ? { prices: Array.from({ length: 169 }, (_, k) => [thisHour - (168 - k) * HOUR, 60 + Math.sin(k)]) }
+      : String(url).includes("/market_chart") ? { prices: hourly(Number(new URL(url).searchParams.get("days"))) }
       : String(url).includes(`/tokens/${MINT}/pools`) ? { data: [pool], included }
       : String(url).includes("/trades") ? { data: [] }
       : null;
     return new Response(JSON.stringify(answer ?? {}), { status: answer ? 200 : 404 });
   }) as typeof fetch;
   return asked;
+}
+/** As CoinGecko does it: one price on every full hour since exactly `days` ago. The first one is spiky, to catch it being counted. */
+function hourly(days: number) {
+  const first = Math.ceil((Date.now() - days * 24 * HOUR) / HOUR) * HOUR;
+  return Array.from({ length: Math.floor((Date.now() - first) / HOUR) + 1 }, (_, k) => [first + k * HOUR, k === 0 ? 600 : 60 + 0.1 * Math.sin(k)]);
 }
 const wobble = (ago: number) => 1 + 0.002 * Math.sin(ago * 1.7);
 
@@ -42,6 +47,9 @@ test("a move that starts right at the edge of the 7 days still has a week before
   assert.ok(!r.unchecked?.some((c) => c.id === "volume_first"), "the volume check has to be able to run");
   assert.ok(r.hypotheses.some((h) => h.id === "volume_first"), JSON.stringify(r.ruledOut));
   assert.equal(asked.filter((u) => u.includes("/ohlcv/")).length, 1, "the extra week has to come in the same call");
+  assert.ok(r.ruledOut?.some((c) => c.id === "market"), "SOL's price at the first hour has to be there too");
+  assert.equal(r.peers?.length, 9);
+  assert.deepEqual(r.unusual, { bigger: 9, of: 9 }, "only this week's swings count, for the ten as well");
 });
 
 test("a bigger swing from the week before is not the move, and doesn't reach the chart", async () => {
