@@ -1,0 +1,53 @@
+// A whole case file, start to finish, with CoinGecko's answers faked: which move does it pick, and what does it compare it with?
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { investigate } from "../lib/engine";
+import { HOUR } from "../lib/checks";
+
+const SOL = "So11111111111111111111111111111111111111112";
+const MINT = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
+const real = globalThis.fetch;
+afterEach(() => void (globalThis.fetch = real));
+
+/** Two weeks of hourly candles. `price` and `volume` take the hours left until now: 335 is the oldest, 0 is this hour. */
+function market(price: (ago: number) => number, volume: (ago: number) => number) {
+  const thisHour = Math.floor(Date.now() / HOUR) * HOUR;
+  const asked: string[] = [];
+  const candles = Array.from({ length: 336 }, (_, ago) => [(thisHour - ago * HOUR) / 1000, price(ago + 1), Math.max(price(ago + 1), price(ago)), Math.min(price(ago + 1), price(ago)), price(ago), volume(ago)]);
+  const pool = {
+    attributes: { address: "pool", name: "WIF / SOL", base_token_price_usd: String(price(0)), quote_token_price_usd: "60", reserve_in_usd: "3000000", pool_created_at: "2023-11-20T00:00:00Z", volume_usd: { h24: "50000" }, transactions: { h24: { buys: 50, sells: 50, buyers: 40, sellers: 40 } } },
+    relationships: { base_token: { data: { id: `solana_${MINT}` } }, quote_token: { data: { id: `solana_${SOL}` } }, dex: { data: { id: "raydium" } } },
+  };
+  const included = [{ id: `solana_${MINT}`, attributes: { address: MINT, symbol: "WIF", name: "dogwifhat" } }, { id: `solana_${SOL}`, attributes: { address: SOL, symbol: "SOL", name: "Wrapped SOL" } }];
+  globalThis.fetch = (async (url: string) => {
+    asked.push(String(url));
+    const answer = String(url).includes("/ohlcv/") ? { data: { attributes: { ohlcv_list: candles } } }
+      : String(url).includes("/market_chart") ? { prices: Array.from({ length: 169 }, (_, k) => [thisHour - (168 - k) * HOUR, 60 + Math.sin(k)]) }
+      : String(url).includes(`/tokens/${MINT}/pools`) ? { data: [pool], included }
+      : String(url).includes("/trades") ? { data: [] }
+      : null;
+    return new Response(JSON.stringify(answer ?? {}), { status: answer ? 200 : 404 });
+  }) as typeof fetch;
+  return asked;
+}
+const wobble = (ago: number) => 1 + 0.002 * Math.sin(ago * 1.7);
+
+test("a move that starts right at the edge of the 7 days still has a week before it to compare with", async () => {
+  // Flat for a week, busy for six hours, then up 50% over the first 60 hours of the 7 days.
+  const asked = market((ago) => (ago >= 168 ? wobble(ago) : wobble(ago) * (1 + 0.5 * Math.min(1, (168 - ago) / 60))), (ago) => (ago >= 169 && ago < 175 ? 900 : 100 + (ago % 5)));
+  const r = await investigate(MINT);
+  assert.ok(r.move.hours >= 55 && r.move.hours <= 175, `${r.move.hours}h`);
+  assert.equal(Math.round(r.move.pct / 5) * 5, 50);
+  assert.ok(!r.unchecked?.some((c) => c.id === "volume_first"), "the volume check has to be able to run");
+  assert.ok(r.hypotheses.some((h) => h.id === "volume_first"), JSON.stringify(r.ruledOut));
+  assert.equal(asked.filter((u) => u.includes("/ohlcv/")).length, 1, "the extra week has to come in the same call");
+});
+
+test("a bigger swing from the week before is not the move, and doesn't reach the chart", async () => {
+  // A 6x spike ten days ago, then 20% this week.
+  market((ago) => (ago > 230 && ago < 250 ? 6 : ago > 60 ? wobble(ago) : wobble(ago) * 1.2), () => 100);
+  const r = await investigate(MINT);
+  assert.equal(Math.round(r.move.pct / 5) * 5, 20);
+  const oldest = Date.now() - 7 * 24 * HOUR - 2 * HOUR;
+  assert.ok(r.move.startT >= oldest && r.series.every((p) => p.t >= oldest));
+});

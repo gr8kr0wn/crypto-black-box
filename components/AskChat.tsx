@@ -54,7 +54,10 @@ export default function AskChat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sp]);
 
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [msgs, busy]);
+  // The braces matter: newer browsers return a promise from scrollIntoView, and React would try to call it as a cleanup.
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth" });
+  }, [msgs, busy]);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -76,7 +79,7 @@ export default function AskChat() {
             </div>
           ) : (
             <div key={i} className="panel p-5">
-              <div className="mb-2 flex items-center justify-between"><div className="label text-signal/80">Black Box {m.engine === "rules" ? "· rule-based" : "· AI"}</div><CgBadge /></div>
+              <div className="mb-2 flex items-center justify-between"><div className="label text-signal/80">Black Box {m.error ? "" : m.engine === "rules" ? "· rule-based" : "· AI"}</div><CgBadge /></div>
               <div className={`space-y-3 text-[15px] leading-relaxed ${m.error ? "text-down" : "text-white/80"}`}>
                 {m.paras?.map((p, k) => (
                   <p key={k}>{p}</p>

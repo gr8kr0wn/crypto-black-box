@@ -193,7 +193,7 @@ export function checkWallets(move: Move, trades: Trade[], moveVolume: number, no
     short: "a few wallets did most of the trading",
     confidence: strong ? "strong" : "partial",
     evidence: [`${share}.`, `Based on ${s.swaps} swaps, about ${Math.round(coverage * 100)}% of what traded during the move.`],
-    caveat: "They may be market makers or bots. An app that signs for its users can also look like one busy wallet.",
+    caveat: "That's normal in many established pools, where a few market makers or bots do most of the trading. An app that signs for its users can also look like one busy wallet.",
   };
 }
 

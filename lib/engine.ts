@@ -80,6 +80,9 @@ export async function resolvePool(input: string): Promise<{ pool: Pool; exact: b
 
 // ---------- The case file ----------
 
+/** How far back a move can start. We load twice this much, so there's something to compare it with. */
+const LOOKBACK_H = 7 * 24;
+
 const sum = (xs: Candle[]) => xs.reduce((s, x) => s + x.v, 0);
 const body = (c: Candle) => pct(c.o, c.c);
 
@@ -91,14 +94,17 @@ export async function investigate(input: string): Promise<Report> {
   const now = Date.now();
 
   const [raw, tradeList, info, { sol, peers }] = await Promise.all([
-    ohlcv(pool.address, "hour", 1, 168, token.address),
+    ohlcv(pool.address, "hour", 1, LOOKBACK_H * 2, token.address),
     getTrades(pool.address, token.address).catch(() => [] as Trade[]),
     tokenInfo(token.address),
     yardstick(token.address),
   ]);
   const symbol = info?.symbol || token.symbol;
 
-  const candles = raw.filter((c) => c.t >= now - 7 * 24 * HOUR - HOUR && c.o > 0 && c.c > 0);
+  // The move comes from the last 7 days. The week before that only shows what normal looks like.
+  const priced = raw.filter((c) => c.o > 0 && c.c > 0);
+  const weekStart = now - (LOOKBACK_H + 1) * HOUR;
+  const candles = priced.filter((c) => c.t >= weekStart);
   if (pool.volume.h24 < 500) throw new Error(`$${symbol} barely trades (about ${usd(pool.volume.h24)} in 24h), so there isn't enough activity to investigate.`);
   if (candles.length < 4) throw new Error(`$${symbol} doesn't have enough history yet. Try again once it has traded for a few hours.`);
 
@@ -115,7 +121,7 @@ export async function investigate(input: string): Promise<Report> {
   const latest = obs[obs.length - 1].p;
   const move: Move = { startT: obs[i].t, endT: obs[j].t, pct: swing.pct, up };
   const hours = Math.max(1, Math.round((move.endT - move.startT) / HOUR));
-  const before = candles.slice(0, i);
+  const before = [...priced.filter((c) => c.t < weekStart), ...candles.slice(0, i)];
   const during = candles.slice(i, j);
   const retrace = pct(to, latest);
 
@@ -127,8 +133,9 @@ export async function investigate(input: string): Promise<Report> {
   const ahead = (c: Candle) => (up ? body(c) : -body(c));
   const ignition = during.find((c) => c.v > baseline * 3 && ahead(c) > 3) ?? null;
   const bigHour = during.reduce((m, c) => (ahead(c) > ahead(m) ? c : m), during[0]);
-  const edge = up ? Math.max(...before.map((c) => c.h)) : Math.min(...before.map((c) => c.l));
-  const breakout = before.length >= 12 ? during.find((c) => (up ? c.c > edge : c.c < edge)) ?? null : null;
+  const range = before.slice(-LOOKBACK_H);
+  const edge = up ? Math.max(...range.map((c) => c.h)) : Math.min(...range.map((c) => c.l));
+  const breakout = range.length >= 12 ? during.find((c) => (up ? c.c > edge : c.c < edge)) ?? null : null;
 
   // ----- The five checks -----
   const created = pool.createdAt ? new Date(pool.createdAt).getTime() : null;
@@ -154,7 +161,7 @@ export async function investigate(input: string): Promise<Report> {
 
   // ----- Timeline -----
   const tl: TimelineEvent[] = [];
-  if (created && created >= candles[0].t - HOUR)
+  if (created && created >= priced[0].t - HOUR)
     tl.push({ t: created, kind: "launch", title: "Pool opened", detail: `${pool.name} opened on ${pool.dex || "a Solana DEX"}.`, severity: "signal" });
   if (before.length)
     tl.push({ t: before[Math.max(0, before.length - 48)].t, kind: "baseline", title: "Before the move", detail: `A typical hour saw ${usd(baseline)} traded.`, severity: "info" });
@@ -164,7 +171,7 @@ export async function investigate(input: string): Promise<Report> {
   if (ignition)
     tl.push({ t: ignition.t, kind: "ignition", title: "First big hour", detail: `${pctf(body(ignition))} on ${usd(ignition.v)} of volume, ${(ignition.v / baseline).toFixed(1)}× a typical hour.`, severity: "alert" });
   if (breakout)
-    tl.push({ t: breakout.t, kind: "breakout", title: up ? "Broke above its earlier range" : "Broke below its earlier range", detail: `Closed ${up ? "above every high" : "below every low"} of the ${hrs((move.startT - candles[0].t) / HOUR)} before.`, severity: "signal" });
+    tl.push({ t: breakout.t, kind: "breakout", title: up ? "Broke above its earlier range" : "Broke below its earlier range", detail: `Closed ${up ? "above every high" : "below every low"} of the ${hrs((move.startT - range[0].t) / HOUR)} before.`, severity: "signal" });
   if (volMultiple >= 3 && peakVol.t !== ignition?.t)
     tl.push({ t: peakVol.t, kind: "volume_spike", title: `Busiest hour, ${volMultiple.toFixed(1)}× typical`, detail: `${usd(peakVol.v)} traded in one hour.`, severity: "alert" });
   if (ahead(bigHour) > 5 && bigHour.t !== ignition?.t)

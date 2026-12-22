@@ -62,7 +62,7 @@ Responses are cached server-side (Next.js fetch cache, 1–30 min depending on t
 ## How an investigation works
 
 1. **Resolve:** a mint, pool, ticker or name becomes one token and its main pool. The case is always about the token that was asked for.
-2. **Find the move:** 7 days of hourly candles for that token give the largest run-up or drop between hourly closes. Under 5%, the app says there's nothing to investigate.
+2. **Find the move:** one call brings two weeks of hourly candles for that token. The move is the largest run-up or drop between hourly closes in the last 7 days, and the week before shows what normal looks like. Under 5%, the app says there's nothing to investigate.
 3. **Measure:** typical hourly volume before the move, the first big hour, a break out of the earlier range, the busiest hour, and what happened after.
 4. **Compare:** what SOL and ten established Solana tokens did in the same hours, and how many of them had a bigger swing this week.
 5. **Check:** the five checks below. If none fits, the case file says the market data doesn't explain the move.

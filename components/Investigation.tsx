@@ -6,7 +6,7 @@ import Link from "next/link";
 
 const STEPS = [
   "Finding its main Solana pool…",
-  "Pulling 7 days of hourly candles…",
+  "Pulling two weeks of hourly candles…",
   "Measuring the volume baseline…",
   "Finding the move and its ignition point…",
   "Reading recent swaps and wallet concentration…",
